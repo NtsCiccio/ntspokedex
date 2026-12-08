@@ -1,0 +1,193 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  LoaderCircle,
+  Ruler,
+  Scale,
+  TriangleAlert,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useTypeTranslations } from "@/hooks/useTypeTranslations";
+import { typeClass } from "@/lib/pokemonTypes";
+import { fetchPokemonDetail } from "@/services/pokeapi";
+import { StateMessage } from "./StateMessage";
+
+interface Props {
+  pokemonId: number | null;
+  isOpen: boolean;
+  onClose: () => void;
+  isOwned: boolean;
+  onToggleOwned: (id: number) => void;
+  position: number;
+  total: number;
+  onPrevious?: () => void;
+  onNext?: () => void;
+}
+
+export function PokemonDetailSheet({
+  pokemonId,
+  isOpen,
+  onClose,
+  isOwned,
+  onToggleOwned,
+  position,
+  total,
+  onPrevious,
+  onNext,
+}: Props) {
+  const { t, i18n } = useTranslation();
+  const { data: typeTranslations } = useTypeTranslations();
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["pokemonDetail", pokemonId, i18n.language],
+    queryFn: () => (pokemonId ? fetchPokemonDetail(pokemonId, i18n.language) : null),
+    enabled: !!pokemonId && isOpen,
+    staleTime: 1000 * 60 * 60 * 24,
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <Sheet
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <SheetContent
+        side="right"
+        className="w-full gap-0 p-0 data-[side=right]:w-full sm:data-[side=right]:w-3/4"
+      >
+        <div className="flex items-center gap-1 border-b p-2 pr-12">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("previous")}
+            disabled={!onPrevious}
+            onClick={onPrevious}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("next")}
+            disabled={!onNext}
+            onClick={onNext}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          {position > 0 && (
+            <span className="ml-1 text-xs tabular-nums text-muted-foreground">
+              {position} / {total}
+            </span>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {isError ? (
+            <StateMessage
+              icon={<TriangleAlert className="h-8 w-8 text-destructive" />}
+              title={t("error_title")}
+              hint={t("error_hint")}
+              action={
+                <Button variant="outline" size="sm" onClick={() => refetch()}>
+                  {t("retry")}
+                </Button>
+              }
+            />
+          ) : isLoading || !data ? (
+            <div className="flex flex-col items-center justify-center gap-3 p-12 text-muted-foreground">
+              <LoaderCircle className="h-6 w-6 animate-spin" />
+              <p className="text-sm">{t("loading")}</p>
+            </div>
+          ) : (
+            <>
+              <SheetHeader className="items-center gap-1 px-4 pt-5 pb-2 text-center">
+                <div className="flex h-28 w-28 items-center justify-center rounded-2xl bg-muted/40">
+                  <img src={data.sprite} alt="" className="h-24 w-24 object-contain" />
+                </div>
+                <SheetTitle className="mt-1 text-2xl capitalize">{data.localizedName}</SheetTitle>
+                <SheetDescription className="tabular-nums">
+                  #{data.id.toString().padStart(3, "0")}
+                </SheetDescription>
+                <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+                  {data.types.map((type) => (
+                    <span
+                      key={type}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-xs font-semibold",
+                        typeClass(type),
+                      )}
+                    >
+                      {typeTranslations?.[type] || type}
+                    </span>
+                  ))}
+                </div>
+              </SheetHeader>
+
+              <div className="mx-4 mt-2 grid grid-cols-2 gap-2 border-y py-3">
+                <div className="flex items-center justify-center gap-2">
+                  <Ruler className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">{data.height} m</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <Scale className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">{data.weight} kg</span>
+                </div>
+              </div>
+
+              <div className="space-y-3 px-4 py-4">
+                <h3 className="text-sm font-semibold">{t("base_stats")}</h3>
+                {data.stats.map((stat) => (
+                  <div key={stat.name} className="flex items-center gap-3 text-xs">
+                    <span className="w-28 text-right font-medium text-muted-foreground">
+                      {stat.name}
+                    </span>
+                    <Progress value={(stat.value / 255) * 100} className="h-1.5 flex-1" />
+                    <span className="w-8 text-right font-semibold tabular-nums">{stat.value}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {data && (
+          <SheetFooter className="border-t p-4">
+            <Button
+              className="w-full"
+              variant={isOwned ? "secondary" : "default"}
+              onClick={() => onToggleOwned(data.id)}
+            >
+              {isOwned ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  {t("remove_from_collection")}
+                </>
+              ) : (
+                <>
+                  <Circle className="h-4 w-4" />
+                  {t("add_to_collection")}
+                </>
+              )}
+            </Button>
+          </SheetFooter>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -1,0 +1,139 @@
+import { useQuery } from "@tanstack/react-query";
+import { SearchX, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { useTypeTranslations } from "@/hooks/useTypeTranslations";
+import { filterPokemon } from "@/lib/collection";
+import { fetchPokemonByGeneration } from "@/services/pokeapi";
+import { PokemonCard } from "./PokemonCard";
+import { PokemonDetailSheet } from "./PokemonDetailSheet";
+import { PokemonSkeleton } from "./PokemonSkeleton";
+import { StateMessage } from "./StateMessage";
+
+interface Props {
+  activeGen: string;
+  searchTerm: string;
+  statusFilter: string;
+  ownedPokemon: Set<number>;
+  onToggleOwned: (id: number) => void;
+  onReset: () => void;
+}
+
+const SKELETON_KEYS = Array.from({ length: 24 }, (_, i) => `skeleton-${i}`);
+
+export function PokedexGrid({
+  activeGen,
+  searchTerm,
+  statusFilter,
+  ownedPokemon,
+  onToggleOwned,
+  onReset,
+}: Props) {
+  const { t } = useTranslation();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["pokemon", activeGen],
+    queryFn: () => fetchPokemonByGeneration(activeGen),
+    staleTime: 1000 * 60 * 60,
+  });
+
+  const { data: typeTranslations } = useTypeTranslations();
+
+  const filteredData = filterPokemon(data ?? [], searchTerm, statusFilter, ownedPokemon);
+  const selectedVisible = filteredData.some((pokemon) => pokemon.id === selectedId);
+
+  // a filter change must not leave the detail sheet open on a hidden Pokémon
+  useEffect(() => {
+    if (selectedId !== null && !selectedVisible) setSelectedId(null);
+  }, [selectedId, selectedVisible]);
+
+  // 130px (not 135) keeps two columns at 320px even when a 15px scrollbar eats width
+  const gridClasses =
+    "grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 pb-8 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:gap-4";
+
+  if (isLoading) {
+    return (
+      <div className={gridClasses}>
+        {SKELETON_KEYS.map((key) => (
+          <PokemonSkeleton key={key} />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <StateMessage
+        className="rounded-xl border border-dashed"
+        icon={<TriangleAlert className="h-8 w-8 text-destructive" />}
+        title={t("error_title")}
+        hint={t("error_hint")}
+        action={
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            {t("retry")}
+          </Button>
+        }
+      />
+    );
+  }
+
+  const trimmedSearch = searchTerm.trim().toLowerCase();
+
+  if (filteredData.length === 0) {
+    const hasFilters = trimmedSearch.length > 0 || statusFilter !== "all";
+
+    return (
+      <StateMessage
+        className="rounded-xl border border-dashed"
+        icon={<SearchX className="h-8 w-8 text-muted-foreground" />}
+        title={t("empty_title")}
+        hint={t("empty_hint")}
+        action={
+          hasFilters && (
+            <Button variant="outline" size="sm" onClick={onReset}>
+              {t("reset_filters")}
+            </Button>
+          )
+        }
+      />
+    );
+  }
+
+  const selectedIndex = filteredData.findIndex((pokemon) => pokemon.id === selectedId);
+  const previous = selectedIndex > 0 ? filteredData[selectedIndex - 1] : null;
+  const next =
+    selectedIndex >= 0 && selectedIndex < filteredData.length - 1
+      ? filteredData[selectedIndex + 1]
+      : null;
+
+  return (
+    <>
+      <div className={gridClasses}>
+        {filteredData.map((pokemon) => (
+          <PokemonCard
+            key={pokemon.id}
+            pokemon={pokemon}
+            isOwned={ownedPokemon.has(pokemon.id)}
+            typeTranslations={typeTranslations}
+            onSelect={() => setSelectedId(pokemon.id)}
+            onToggleOwned={onToggleOwned}
+          />
+        ))}
+      </div>
+
+      <PokemonDetailSheet
+        pokemonId={selectedId}
+        isOpen={selectedId !== null}
+        onClose={() => setSelectedId(null)}
+        isOwned={selectedId !== null && ownedPokemon.has(selectedId)}
+        onToggleOwned={onToggleOwned}
+        position={selectedIndex >= 0 ? selectedIndex + 1 : 0}
+        total={filteredData.length}
+        onPrevious={previous ? () => setSelectedId(previous.id) : undefined}
+        onNext={next ? () => setSelectedId(next.id) : undefined}
+      />
+    </>
+  );
+}

@@ -1,0 +1,152 @@
+import { Download, RotateCw, Upload } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Progress } from "@/components/ui/progress";
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
+  Sidebar as SidebarRoot,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import type { GenerationStat } from "@/hooks/useGenerationStats";
+import { romanNumeral } from "@/lib/pokemonTypes";
+import { capitalize } from "@/lib/utils";
+
+interface Props {
+  stats: GenerationStat[];
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  activeGen: string;
+  onGenChange: (value: string) => void;
+  onExport: () => void;
+  onImportClick: () => void;
+}
+
+function regionLabel(stat: GenerationStat): string {
+  if (!stat.region) return `Gen ${romanNumeral(stat.id)}`;
+  return capitalize(stat.region);
+}
+
+export function Sidebar({
+  stats,
+  isLoading,
+  isError,
+  onRetry,
+  activeGen,
+  onGenChange,
+  onExport,
+  onImportClick,
+}: Props) {
+  const { t } = useTranslation();
+  const { setOpenMobile } = useSidebar();
+
+  const selectGeneration = (name: string) => {
+    onGenChange(name);
+    setOpenMobile(false);
+  };
+
+  const total = stats.reduce((sum, stat) => sum + stat.total, 0);
+  const owned = stats.reduce((sum, stat) => sum + stat.owned, 0);
+  const progress = total > 0 ? (owned / total) * 100 : 0;
+
+  return (
+    <SidebarRoot collapsible="icon">
+      <SidebarContent className="pt-3">
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("generation")}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {isLoading ? (
+                Array.from({ length: 9 }, (_, index) => `gen-skeleton-${index}`).map((key) => (
+                  <SidebarMenuItem key={key}>
+                    <SidebarMenuSkeleton showIcon />
+                  </SidebarMenuItem>
+                ))
+              ) : isError ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={onRetry} tooltip={t("retry")}>
+                    <RotateCw className="h-4 w-4" />
+                    <span>{t("retry")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : (
+                stats.map((stat) => {
+                  const percentage = stat.total > 0 ? (stat.owned / stat.total) * 100 : 0;
+                  const label = regionLabel(stat);
+
+                  return (
+                    <SidebarMenuItem key={stat.name}>
+                      <SidebarMenuButton
+                        isActive={activeGen === stat.name}
+                        tooltip={`${label} · ${stat.owned}/${stat.total}`}
+                        onClick={() => selectGeneration(stat.name)}
+                        className="h-auto flex-col items-stretch gap-1.5 py-2"
+                      >
+                        <span className="flex w-full items-center gap-2">
+                          <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-sidebar-foreground/80 group-data-[active]/menu-button:text-sidebar-foreground">
+                            {romanNumeral(stat.id)}
+                          </span>
+                          <span className="truncate text-[13px] font-medium">{label}</span>
+                          <span className="ml-auto shrink-0 text-[11px] tabular-nums text-sidebar-foreground/80 group-data-[active]/menu-button:text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+                            {stat.owned}/{stat.total}
+                          </span>
+                        </span>
+                        <span className="h-1 w-full overflow-hidden rounded-full bg-sidebar-foreground/20 group-data-[collapsible=icon]:hidden">
+                          <span
+                            className="block h-full rounded-full bg-sidebar-foreground/90"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-black/20 p-2">
+        <div className="px-2 py-1 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
+            <span>{t("collection")}</span>
+            <span className="tabular-nums text-sidebar-foreground">
+              {owned}/{total}
+            </span>
+          </div>
+          <Progress
+            value={progress}
+            aria-label={t("collection")}
+            className="mt-1.5 h-1 [&_[data-slot=progress-indicator]]:bg-sidebar-foreground [&_[data-slot=progress-track]]:bg-sidebar-foreground/20"
+          />
+        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={onExport} tooltip={t("export")} className="max-sm:h-10">
+              <Download className="h-4 w-4" />
+              <span>{t("export")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={onImportClick}
+              tooltip={t("import")}
+              className="max-sm:h-10"
+            >
+              <Upload className="h-4 w-4" />
+              <span>{t("import")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </SidebarRoot>
+  );
+}
