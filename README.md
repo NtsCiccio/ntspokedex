@@ -14,7 +14,8 @@ npm run tauri -- dev
 Altri comandi:
 
 ```bash
-npm test        # test Node (parsing import e filtri)
+npm test        # unit test (Vitest + Testing Library)
+npm run test:watch   # test in watch mode
 npm run build   # typecheck + build frontend
 npm run tauri -- build   # app + bundle per la piattaforma corrente
 ```
