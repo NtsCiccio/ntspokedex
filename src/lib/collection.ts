@@ -1,7 +1,25 @@
 import type { Pokemon } from "../types/pokemon";
 
+function parseCSV(arrStr: string): number[] {
+  const rows = arrStr.trim().split("\n").map((l) => l.split(","));
+  return rows.reduce((acc, row) => {
+    for (const v of row) {
+      const n = Number(v.trim());
+      if (!Number.isInteger(n)) throw new Error("invalid CSV integer");
+      acc.push(n);
+    }
+    return acc;
+  }, [] as number[]);
+}
+
 export function parseOwnedIds(text: string): number[] {
-  const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
+  let parsed: unknown;
+  const trimmed = text.trim();
+  if (trimmed.startsWith("[")) {
+    parsed = JSON.parse(trimmed.replace(/^\uFEFF/, ""));
+  } else {
+    parsed = parseCSV(trimmed);
+  }
   if (!Array.isArray(parsed)) throw new Error("invalid owned list");
   return [...new Set(parsed.filter((id): id is number => Number.isInteger(id)))];
 }

@@ -8,6 +8,7 @@
   "error_hint": "Check your connection and try again.",
   "error_title": "Something went wrong",
   "export": "Export",
+  "download_missing": "Download missing",
   "export_success": "Collection exported",
   "generation": "Generations",
   "generation_singular": "Generation",

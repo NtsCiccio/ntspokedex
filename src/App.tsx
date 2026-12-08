@@ -140,7 +140,7 @@ export default function App() {
           type="file"
           ref={fileInputRef}
           onChange={handleImport}
-          accept=".json"
+          accept=".json,.csv"
           className="hidden"
         />
       </SidebarProvider>

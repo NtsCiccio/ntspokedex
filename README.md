@@ -22,9 +22,9 @@ npm run tauri -- build   # app + bundle per la piattaforma corrente
 
 ## Release portable (GitHub Actions)
 
-`CI` esegue test e build web su push verso `main`/`master` e sulle pull request. `Desktop builds`
-compila le app portable su push verso `main`/`master`, le carica come artifact e, al tag `v*`,
-crea anche la release:
+`CI` gira su ogni push verso `main`/`master` e su ogni pull request: test Vitest, build web e
+`cargo check` dell'app Tauri. `Desktop builds` parte **solo** con un tag `v*` (o a mano da
+**Actions → Run workflow**) e crea la release:
 
 | Piattaforma | File | Note |
 | --- | --- | --- |
@@ -36,12 +36,12 @@ Per pubblicare:
 
 ```bash
 # la versione in src-tauri/tauri.conf.json deve corrispondere al tag
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
-Oppure lancia `Desktop builds` a mano da **Actions → Run workflow**: i file finiscono negli
-artifact del run. Ogni release include anche `SHA256SUMS.txt`. La build macOS ha firma ad-hoc
+Con un run manuale i file finiscono solo negli artifact del run, senza release. Ogni release
+include anche `SHA256SUMS.txt`. La build macOS ha firma ad-hoc
 ma non è notarizzata: al primo avvio usa tasto destro → Apri, oppure
 `xattr -dr com.apple.quarantine /percorso/ntspokedex.app`.
 

@@ -44,6 +44,21 @@ export function PokedexGrid({
   const filteredData = filterPokemon(data ?? [], searchTerm, statusFilter, ownedPokemon);
   const selectedVisible = filteredData.some((pokemon) => pokemon.id === selectedId);
 
+  const downloadMissing = () => {
+    if (!data) return;
+    const filteredIds = new Set(filteredData.map(p => p.id));
+    const missingNames = data.filter(p => !filteredIds.has(p.id)).map(p => p.name);
+    if (missingNames.length === 0) return;
+    
+    const blob = new Blob([missingNames.join('\n')], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pokedex-missing-${new Date().toISOString().split('T')[0]}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // a filter change must not leave the detail sheet open on a hidden Pokémon
   useEffect(() => {
     if (selectedId !== null && !selectedVisible) setSelectedId(null);
@@ -110,6 +125,11 @@ export function PokedexGrid({
 
   return (
     <>
+      <div className="mb-4 flex justify-end">
+        <Button variant="outline" size="sm" onClick={downloadMissing}>
+          {t("download_missing")}
+        </Button>
+      </div>
       <div className={gridClasses}>
         {filteredData.map((pokemon) => (
           <PokemonCard
