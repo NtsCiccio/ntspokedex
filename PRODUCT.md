@@ -29,6 +29,7 @@ Un Pokédex desktop leggero, locale-first e open source, orientato al tracking d
 ## Capabilities and Constraints
 
 Funzionalità confermate (stato attuale):
+
 - Sfogliare Pokémon per generazione.
 - Cercare/filtrare Pokémon (es. tutti / catturati / mancanti).
 - Visualizzare dettagli di un Pokémon.
@@ -37,12 +38,14 @@ Funzionalità confermate (stato attuale):
 - Tema chiaro/scuro.
 
 Vincoli confermati:
+
 - Nessun account, nessun backend obbligatorio.
 - Persistenza collezione in locale (attualmente `localStorage`).
 - Dati Pokémon da PokeAPI.
 - UI bilingue IT/EN.
 
 Fatti aperti (non decisi):
+
 - Una futura app Android è possibile come progetto/target separato; non è in scope per questo target di design.
 - Nessuna decisione su sincronizzazione cloud, account o condivisione online.
 

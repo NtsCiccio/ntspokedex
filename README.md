@@ -26,11 +26,11 @@ npm run tauri -- build   # app + bundle per la piattaforma corrente
 `cargo check` dell'app Tauri. `Desktop builds` parte **solo** con un tag `v*` (o a mano da
 **Actions → Run workflow**) e crea la release:
 
-| Piattaforma | File | Note |
-| --- | --- | --- |
-| Windows | `ntspokedex-<version>-windows-x64.exe` | exe singolo, nessuna installazione; richiede il runtime WebView2 (incluso in Windows 10/11); SmartScreen può avvisare perché non è firmato |
-| Linux | `ntspokedex-<version>-linux-x86_64.AppImage` | `chmod +x` e avvia; richiede `webkit2gtk-4.1` e, su alcune distro, `libfuse2` |
-| macOS | `ntspokedex-<version>-macos-universal.zip` | `.app` universale (Intel + Apple Silicon), nessuna installazione; firma ad-hoc, non notarizzata |
+| Piattaforma | File                                         | Note                                                                                                                                       |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows     | `ntspokedex-<version>-windows-x64.exe`       | exe singolo, nessuna installazione; richiede il runtime WebView2 (incluso in Windows 10/11); SmartScreen può avvisare perché non è firmato |
+| Linux       | `ntspokedex-<version>-linux-x86_64.AppImage` | `chmod +x` e avvia; richiede `webkit2gtk-4.1` e, su alcune distro, `libfuse2`                                                              |
+| macOS       | `ntspokedex-<version>-macos-universal.zip`   | `.app` universale (Intel + Apple Silicon), nessuna installazione; firma ad-hoc, non notarizzata                                            |
 
 Per pubblicare:
 
