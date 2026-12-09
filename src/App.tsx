@@ -9,7 +9,8 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useGenerationStats } from "@/hooks/useGenerationStats";
-import { parseOwnedIds } from "@/lib/collection";
+import { type ExportFormat, parseOwnedIds, serializeOwnedIds } from "@/lib/collection";
+import { downloadBlob } from "@/lib/download";
 
 function loadOwnedIds(): number[] {
   try {
@@ -59,15 +60,33 @@ export default function App() {
     setStatusFilter("all");
   };
 
-  const handleExport = () => {
-    const dataStr = JSON.stringify(Array.from(ownedPokemon), null, 2);
-    const blob = new Blob([dataStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pokedex-export-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExport = async (format: ExportFormat) => {
+    const contents = serializeOwnedIds(Array.from(ownedPokemon), format);
+    const mime = format === "csv" ? "text/csv" : "application/json";
+    const filename = `pokedex-export-${new Date().toISOString().split("T")[0]}.${format}`;
+    const blob = new Blob([contents], { type: mime });
+
+    // Save picker lets the user choose the folder (WebView2/Chromium); the anchor
+    // keeps older engines working by falling back to the default download folder.
+    const picker = window.showSaveFilePicker;
+    if (picker) {
+      try {
+        const handle = await picker({
+          suggestedName: filename,
+          types: [{ description: format.toUpperCase(), accept: { [mime]: [`.${format}`] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        toast.success(t("export_success"));
+        return;
+      } catch (error) {
+        // the user closing the dialog must not trigger a second download
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+
+    downloadBlob(blob, filename);
     toast.success(t("export_success"));
   };
 

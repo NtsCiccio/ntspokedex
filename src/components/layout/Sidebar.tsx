@@ -1,4 +1,5 @@
 import { Download, RotateCw, Upload } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -15,6 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { GenerationStat } from "@/hooks/useGenerationStats";
+import type { ExportFormat } from "@/lib/collection";
 import { romanNumeral } from "@/lib/pokemonTypes";
 import { capitalize } from "@/lib/utils";
 
@@ -25,7 +27,7 @@ interface Props {
   onRetry: () => void;
   activeGen: string;
   onGenChange: (value: string) => void;
-  onExport: () => void;
+  onExport: (format: ExportFormat) => void;
   onImportClick: () => void;
 }
 
@@ -46,6 +48,7 @@ export function Sidebar({
 }: Props) {
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
+  const [exportOpen, setExportOpen] = useState(false);
 
   const selectGeneration = (name: string) => {
     onGenChange(name);
@@ -129,12 +132,34 @@ export function Sidebar({
           />
         </div>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={onExport} tooltip={t("export")} className="max-sm:h-10">
-              <Download className="h-4 w-4" />
-              <span>{t("export")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {exportOpen ? (
+            (["json", "csv"] as const).map((format) => (
+              <SidebarMenuItem key={format}>
+                <SidebarMenuButton
+                  onClick={() => {
+                    setExportOpen(false);
+                    onExport(format);
+                  }}
+                  tooltip={format.toUpperCase()}
+                  className="max-sm:h-10"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{format.toUpperCase()}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))
+          ) : (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => setExportOpen(true)}
+                tooltip={t("export")}
+                className="max-sm:h-10"
+              >
+                <Download className="h-4 w-4" />
+                <span>{t("export")}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={onImportClick}

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
-import { filterPokemon } from "@/lib/collection";
+import { filterPokemon, missingPokemon } from "@/lib/collection";
+import { downloadBlob } from "@/lib/download";
+import { localizePokemonName } from "@/lib/pokemonNames";
 import { fetchPokemonByGeneration } from "@/services/pokeapi";
 import { PokemonCard } from "./PokemonCard";
 import { PokemonDetailSheet } from "./PokemonDetailSheet";
@@ -30,7 +32,7 @@ export function PokedexGrid({
   onToggleOwned,
   onReset,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -43,20 +45,16 @@ export function PokedexGrid({
 
   const filteredData = filterPokemon(data ?? [], searchTerm, statusFilter, ownedPokemon);
   const selectedVisible = filteredData.some((pokemon) => pokemon.id === selectedId);
+  // "missing" means not owned, regardless of the active search/status filters
+  const missing = missingPokemon(data ?? [], ownedPokemon);
 
   const downloadMissing = () => {
-    if (!data) return;
-    const filteredIds = new Set(filteredData.map(p => p.id));
-    const missingNames = data.filter(p => !filteredIds.has(p.id)).map(p => p.name);
-    if (missingNames.length === 0) return;
-    
-    const blob = new Blob([missingNames.join('\n')], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pokedex-missing-${new Date().toISOString().split('T')[0]}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (missing.length === 0) return;
+    const names = missing.map((pokemon) =>
+      localizePokemonName(pokemon.id, pokemon.name, i18n.language),
+    );
+    const blob = new Blob([names.join("\n")], { type: "text/plain" });
+    downloadBlob(blob, `pokedex-missing-${activeGen}.txt`);
   };
 
   // a filter change must not leave the detail sheet open on a hidden Pokémon
@@ -126,7 +124,12 @@ export function PokedexGrid({
   return (
     <>
       <div className="mb-4 flex justify-end">
-        <Button variant="outline" size="sm" onClick={downloadMissing}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={downloadMissing}
+          disabled={missing.length === 0}
+        >
           {t("download_missing")}
         </Button>
       </div>
