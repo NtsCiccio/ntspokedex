@@ -19,6 +19,9 @@ describe("parseOwnedIds", () => {
     expect(() => parseOwnedIds("{}")).toThrow();
     expect(() => parseOwnedIds("not json")).toThrow();
     expect(() => parseOwnedIds("1,x")).toThrow();
+    expect(() => parseOwnedIds("")).toThrow();
+    expect(() => parseOwnedIds("1,,2")).toThrow();
+    expect(() => parseOwnedIds("0x10")).toThrow();
   });
 });
 

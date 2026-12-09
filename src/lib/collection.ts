@@ -1,18 +1,12 @@
 import type { Pokemon } from "../types/pokemon";
 
-function parseCSV(arrStr: string): number[] {
-  const rows = arrStr
-    .trim()
-    .split("\n")
-    .map((l) => l.split(","));
-  return rows.reduce((acc, row) => {
-    for (const v of row) {
-      const n = Number(v.trim());
-      if (!Number.isInteger(n)) throw new Error("invalid CSV integer");
-      acc.push(n);
-    }
-    return acc;
-  }, [] as number[]);
+function parseCSV(text: string): number[] {
+  return text.split(/[\n,]/).map((value) => {
+    const trimmed = value.trim();
+    // Number() alone would turn "" into 0 and accept "0x10" / "1e3"
+    if (!/^\d+$/.test(trimmed)) throw new Error("invalid CSV integer");
+    return Number(trimmed);
+  });
 }
 
 export function parseOwnedIds(text: string): number[] {
