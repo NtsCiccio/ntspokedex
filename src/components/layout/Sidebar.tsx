@@ -1,6 +1,11 @@
 import { Download, RotateCw, Upload } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import {
   SidebarContent,
@@ -48,7 +53,6 @@ export function Sidebar({
 }: Props) {
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
-  const [exportOpen, setExportOpen] = useState(false);
 
   const selectGeneration = (name: string) => {
     onGenChange(name);
@@ -132,34 +136,21 @@ export function Sidebar({
           />
         </div>
         <SidebarMenu>
-          {exportOpen ? (
-            (["json", "csv"] as const).map((format) => (
-              <SidebarMenuItem key={format}>
-                <SidebarMenuButton
-                  onClick={() => {
-                    setExportOpen(false);
-                    onExport(format);
-                  }}
-                  tooltip={format.toUpperCase()}
-                  className="max-sm:h-10"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>{format.toUpperCase()}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))
-          ) : (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={() => setExportOpen(true)}
-                tooltip={t("export")}
-                className="max-sm:h-10"
-              >
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<SidebarMenuButton className="max-sm:h-10" />}>
                 <Download className="h-4 w-4" />
                 <span>{t("export")}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" className="min-w-40">
+                {(["json", "csv"] as const).map((format) => (
+                  <DropdownMenuItem key={format} onClick={() => onExport(format)}>
+                    {format.toUpperCase()}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={onImportClick}
