@@ -4,73 +4,126 @@
 
 ## Platform
 
-web
+desktop + android (Tauri 2)
 
 ## Users
 
-Utente primario: collezionista (incluso il maintainer) che vuole tracciare la propria collezione Pokémon mentre gioca. Il progetto è open source e pubblicamente installabile: chiunque può usare l'app per gestire la propria collezione in locale. Contesto d'uso tipico: consultazione rapida durante o attorno a una sessione di gioco, su desktop.
+Utente primario: collezionista (incluso il maintainer) che vuole tracciare la propria collezione Pokémon mentre gioca. L'app è open source e pubblicamente scaricabile: chiunque può usarla, senza account.
+
+Contesti d'uso:
+
+- Desktop (Windows, Linux, macOS): sessione di gioco o inventario, consultazione rapida.
+- Android (telefono): consultazione al volo mentre si gioca, senza aprire il PC.
+
+Fuori target: utenti che vogliono un social, scambi online o un Pokédex enciclopedico con tutte le meccaniche di gioco.
 
 ## Product Purpose
 
-NTS Pokedex è un tracker personale veloce per sapere quali Pokémon sono posseduti e quali mancano, organizzati per generazione. Il successo è poter segnare/consultare lo stato della propria collezione in pochi secondi, senza account né dipendenze da servizi proprietari. Si differenzia da un sito Pokémon generico perché mette al centro il progresso personale (posseduti/mancanti per generazione) e mantiene i dati della collezione locali e controllabili dall'utente (import/export JSON).
+NTS Pokédex è un tracker personale veloce per sapere quali Pokémon sono posseduti e quali mancano, organizzati per generazione. Il successo è segnare o verificare lo stato della collezione in pochi secondi, senza account né servizi proprietari. Si differenzia da un sito Pokémon generico perché mette al centro il progresso personale e tiene i dati in locale, sotto il controllo dell'utente.
 
 ## Positioning
 
-Un Pokédex desktop leggero, locale-first e open source, orientato al tracking della collezione personale invece che alla sola consultazione di informazioni.
+Un Pokédex leggero, locale-first e open source, orientato al tracking della collezione invece che alla sola consultazione.
 
 ## Operating Context
 
-- Uso su desktop tramite app Tauri con UI web (React/Vite).
-- I dati informativi dei Pokémon (nomi, tipi, sprite, dettagli) vengono caricati da PokeAPI.
-- La collezione "posseduti" è gestita localmente sul dispositivo dell'utente.
-- L'utente può esportare e importare la collezione come file JSON per backup o trasferimento manuale.
-- Lingua UI: italiano e inglese (i18next; lingua sorgente: italiano).
+- App Tauri 2 con UI React/Vite; stesso codice per desktop e Android.
+- Dati informativi (nomi, tipi, sprite, statistiche) da PokeAPI a runtime: serve rete per consultare, non per vedere la collezione.
+- Collezione salvata sul dispositivo (`localStorage`, chiave `ownedPokemon`).
+- Backup e trasferimento manuale via export/import JSON e CSV.
+- UI bilingue italiano/inglese (i18next, lingua sorgente: italiano).
 
 ## Capabilities and Constraints
 
-Funzionalità confermate (stato attuale):
+Funzionalità attuali:
 
-- Sfogliare Pokémon per generazione.
-- Cercare/filtrare Pokémon (es. tutti / catturati / mancanti).
-- Visualizzare dettagli di un Pokémon.
-- Marcare/unmarcare un Pokémon come posseduto.
-- Esportare la collezione in JSON e importarla da JSON.
-- Tema chiaro/scuro.
+- Sfogliare per generazione, con barra di avanzamento e conteggio `posseduti/totali`.
+- Cercare per nome o numero e filtrare per tutti / posseduti / mancanti, dentro la generazione attiva.
+- Segnare o togliere un Pokémon dalla collezione (card o dettaglio).
+- Dettaglio con tipi, statistiche base e navigazione precedente/successivo.
+- Scaricare i mancanti di una generazione come `.txt`, con nomi localizzati.
+- "Completa il set": segna come posseduti tutti i mancanti della generazione attiva, dopo conferma.
+- Export/import della collezione in JSON e CSV, con scelta della cartella.
+- Avviso di nuova release: pulsante nell'header che apre la pagina Releases di GitHub.
+- Build distribuite: Windows portable, Linux AppImage, macOS app universale, Android APK firmato.
 
-Vincoli confermati:
+Vincoli:
 
-- Nessun account, nessun backend obbligatorio.
-- Persistenza collezione in locale (attualmente `localStorage`).
-- Dati Pokémon da PokeAPI.
-- UI bilingue IT/EN.
-
-Fatti aperti (non decisi):
-
-- Una futura app Android è possibile come progetto/target separato; non è in scope per questo target di design.
-- Nessuna decisione su sincronizzazione cloud, account o condivisione online.
+- Nessun account, nessun backend.
+- Persistenza locale in `localStorage`: cancellare il profilo dell'app cancella la collezione.
+- PokeAPI come unica fonte dati: nessuna cache offline dei dati Pokémon.
+- Binari non firmati (Windows, macOS): SmartScreen e Gatekeeper avvisano.
+- Android non ha auto-update: si reinstalla l'APK.
+- UI solo scura, nessun selettore tema.
 
 ## Brand Commitments
 
-- Nome prodotto: "NTS Pokedex" / `ntspokedex` (nome tecnico package/binary).
-- Progetto open source (repository pubblico).
-- Nessun altro asset di brand, tono o vincolo visivo è stato dichiarato vincolante.
+- Nome prodotto: "NTS Pokédex" / `ntspokedex` (nome tecnico).
+- Progetto open source, repository pubblico.
+- Nessun asset di brand, tono o vincolo visivo vincolante oltre a quanto sopra.
 
 ## Evidence on Hand
 
-- Codice sorgente esistente in questo repository (Tauri + React + TypeScript + Tailwind/shadcn UI).
-- Dati e immagini Pokémon provenienti da PokeAPI.
-- File di localizzazione: `src/locales/it.json`, `src/locales/en.json`.
-- Nessun testimonial, case study, metrica utente, pricing o materiale marketing reale fornito. Non inventare prove o claim.
+- Codice in questo repository (Tauri + React + TypeScript + Tailwind + shadcn).
+- Dati e immagini da PokeAPI.
+- Localizzazioni: `src/locales/it.json`, `src/locales/en.json`.
+- Nessun testimonial, metrica utente, pricing o materiale marketing: non inventare numeri o claim.
 
 ## Product Principles
 
-1. **Locale prima di tutto**: la collezione appartiene all'utente, funziona senza account e resta sotto il suo controllo.
-2. **Tracciamento rapido**: segnare e verificare "posseduto/mancante" deve richiedere il minimo sforzo.
-3. **Chiarezza sul progresso**: lo stato della collezione per generazione deve essere leggibile a colpo d'occhio.
-4. **Affidabile e portabile**: import/export JSON evita lock-in e rende i dati recuperabili.
+1. **Locale prima di tutto**: la collezione appartiene all'utente e resta sotto il suo controllo.
+2. **Tracciamento rapido**: segnare e verificare deve costare il minimo numero di clic.
+3. **Progresso leggibile**: lo stato per generazione si deve capire a colpo d'occhio.
+4. **Affidabile e portabile**: export/import evita lock-in e rende i dati recuperabili.
 5. **Open source, senza fronzoli**: funzionalità concrete prima di feature superflue.
 
 ## Accessibility & Inclusion
 
-- UI disponibile in italiano e inglese.
-- Nessun requisito di accessibilità specifico aggiuntivo è stato dichiarato (oltre alle buone pratiche standard del web). Da confermare se servono target specifici (es. contrasto/WCAG).
+- UI in italiano e inglese.
+- Buone pratiche di base: aria-label sui pulsanti icona, focus visibile, target touch almeno 40px su mobile.
+- Nessun requisito formale (WCAG) dichiarato. Da confermare se serve.
+
+## Decisions
+
+Decisioni prese e perché. Se ne cambi una, aggiorna questa tabella nello stesso commit.
+
+| # | Decisione | Perché | Conseguenza accettata |
+| - | --- | --- | --- |
+| 1 | Tauri 2 invece di Electron o sito web | binari piccoli, memoria bassa, stesso codice per desktop e Android | ecosistema plugin più piccolo; alcune API vanno aggiunte come plugin |
+| 2 | `localStorage` invece di file o database | zero backend, zero migrazioni, salvataggio automatico banale | dati persi cancellando il profilo dell'app; il backup è l'export |
+| 3 | PokeAPI a runtime, dataset non incluso | dati sempre aggiornati e app leggera | serve rete per consultare; nessun uso offline dei dati |
+| 4 | Solo UI scura | una palette sola da mantenere e contrasto già verificato | niente tema chiaro per chi lo preferisce |
+| 5 | Componenti shadcn/ui invece di widget ad hoc | coerenza visiva, accessibilità già curata | niente CSS "una tantum" per nuovi controlli |
+| 6 | i18next con italiano come lingua sorgente | stringhe nuove nascono in italiano, l'inglese segue | ogni stringa visibile passa da `t()` |
+| 7 | JSON e CSV come formati di scambio | uno leggibile a macchina, uno apribile in foglio di calcolo | due parser da mantenere, entrambi testati |
+| 8 | Azioni distruttive con conferma (import, completa il set) | evitano di sovrascrivere la collezione per un clic sbagliato | un clic in più nelle azioni di massa |
+| 9 | Release tag-driven con GitHub Actions | una release per tag `vX.Y.Z`, artefatti sempre uguali | il tag deve combaciare con la versione (la CI lo verifica) |
+| 10 | Nessun auto-update: avviso + link a GitHub | il portable Windows non si può aggiornare e Android richiede install manuale | l'utente scarica a mano; nessuna chiave di firma update da custodire |
+| 11 | Windows portable `.exe` invece di installer | avvio senza installazione, niente UAC | SmartScreen avvisa; niente auto-update né integrazione nel sistema |
+| 12 | Android solo `aarch64` | build CI molto più corta, telefoni moderni sono arm64 | niente APK per dispositivi arm32/x86 |
+| 13 | Versione in 5 file allineata a mano | un solo numero verificato dalla CI | bump da ricordare in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` |
+
+## Roadmap
+
+Ordinata per valore rispetto al costo. Non è un impegno: è la lista da cui si pesca.
+
+**Prossimo (alto valore, basso costo)**
+
+1. **Annulla dopo le azioni di massa** — toast con "Annulla" su "Completa il set" e import. Evita la perdita più probabile: un clic sbagliato su cento Pokémon.
+2. **Ricerca su tutte le generazioni** — oggi la ricerca è chiusa nella generazione attiva; chi cerca "Pikachu" non sa in che generazione sia.
+3. **Riepilogo collezione** — percentuale totale e generazioni quasi complete in cima alla sidebar, per rispondere a "quanto mi manca?".
+
+**Successivo (valore alto, costo medio)**
+
+4. **Più collezioni** (una per gioco o per persona) con nome e switch.
+5. **Salvataggio su file** oltre a `localStorage`, così cancellare il profilo non distrugge la collezione.
+6. **Versione web** pubblicata su GitHub Pages: si usa dal browser senza installare.
+7. **Altre lingue UI** (ES, DE, FR): i nomi dei Pokémon sono già localizzati da PokeAPI.
+
+**Dopo (costo alto o valore di nicchia)**
+
+8. **Dataset offline** (nomi, tipi, sprite in cache) per l'uso senza rete.
+9. **Auto-update vero** con installer NSIS su Windows.
+10. **Varianti** (shiny, forme regionali) come stato separato dal posseduto.
+
+Scartate per ora: account e sincronizzazione cloud, scambi o social, meccaniche di gioco, statistiche competitive.
