@@ -33,5 +33,6 @@
   "status_all": "Tutti",
   "status_missing": "Mancanti",
   "status_owned": "Posseduti",
-  "toggle_language": "Cambia lingua"
+  "toggle_language": "Cambia lingua",
+  "update_available": "Aggiornamento disponibile: v{{version}}"
 }

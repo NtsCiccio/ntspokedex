@@ -32,5 +32,6 @@
   "status_all": "All",
   "status_missing": "Missing",
   "status_owned": "Owned",
-  "toggle_language": "Change language"
+  "toggle_language": "Change language",
+  "update_available": "Update available: v{{version}}"
 }

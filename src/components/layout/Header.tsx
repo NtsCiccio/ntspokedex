@@ -3,11 +3,15 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { UpdateButton } from "./UpdateButton";
 
 interface Props {
   searchTerm: string;
   onSearchChange: (value: string) => void;
 }
+
+const headerButtonClass =
+  "text-sidebar-foreground hover:bg-black/20 hover:text-sidebar-foreground focus-visible:border-sidebar-foreground/60 focus-visible:ring-sidebar-foreground/30 max-sm:h-10 dark:hover:bg-black/20";
 
 export function Header({ searchTerm, onSearchChange }: Props) {
   const { t, i18n } = useTranslation();
@@ -45,18 +49,21 @@ export function Header({ searchTerm, onSearchChange }: Props) {
         </div>
       </div>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={toggleLanguage}
-        aria-label={`${t("toggle_language")} (${i18n.language === "it" ? "IT" : "EN"})`}
-        className="text-sidebar-foreground hover:bg-black/20 hover:text-sidebar-foreground focus-visible:border-sidebar-foreground/60 focus-visible:ring-sidebar-foreground/30 max-sm:h-10 dark:hover:bg-black/20"
-      >
-        <Languages className="h-4 w-4" />
-        <span className="text-xs font-semibold tabular-nums">
-          {i18n.language === "it" ? "IT" : "EN"}
-        </span>
-      </Button>
+      <div className="flex items-center gap-1">
+        <UpdateButton className={headerButtonClass} />
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={toggleLanguage}
+          aria-label={`${t("toggle_language")} (${i18n.language === "it" ? "IT" : "EN"})`}
+          className={headerButtonClass}
+        >
+          <Languages className="h-4 w-4" />
+          <span className="text-xs font-semibold tabular-nums">
+            {i18n.language === "it" ? "IT" : "EN"}
+          </span>
+        </Button>
+      </div>
     </header>
   );
 }
