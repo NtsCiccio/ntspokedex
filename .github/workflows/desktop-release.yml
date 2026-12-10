@@ -174,7 +174,7 @@ jobs:
                   val keystorePropertiesFile = rootProject.file("keystore.properties")
                   val keystoreProperties = Properties()
                   if (keystorePropertiesFile.exists()) {
-                      keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+                      keystoreProperties.load(keystorePropertiesFile.inputStream())
                   }
                   keyAlias = keystoreProperties["keyAlias"] as String
                   keyPassword = keystoreProperties["keyPassword"] as String
