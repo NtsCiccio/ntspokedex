@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PokedexGrid } from "@/components/pokedex/PokedexGrid";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
+import { downloadBlob } from "@/lib/download";
 import {
   fetchPokemonByGeneration,
   fetchPokemonDetail,
@@ -21,6 +23,10 @@ vi.mock("@/services/pokeapi", () => ({
 
 vi.mock("@/hooks/useGlobalSearch", () => ({ useGlobalSearch: vi.fn() }));
 
+vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
 const bulbasaur: Pokemon = { id: 1, name: "Bulbasaur", sprite: "1.png", types: ["grass"] };
 const pikachu: Pokemon = { id: 25, name: "Pikachu", sprite: "25.png", types: ["electric"] };
 
@@ -28,6 +34,9 @@ const mockGeneration = vi.mocked(fetchPokemonByGeneration);
 const mockDetail = vi.mocked(fetchPokemonDetail);
 const mockTypes = vi.mocked(fetchTypeTranslations);
 const mockGlobalSearch = vi.mocked(useGlobalSearch);
+const mockDownload = vi.mocked(downloadBlob);
+const mockToastSuccess = vi.mocked(toast.success);
+const mockToastError = vi.mocked(toast.error);
 
 function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,6 +69,10 @@ beforeEach(() => {
   mockDetail.mockReset();
   mockTypes.mockReset();
   mockGlobalSearch.mockReset();
+  mockDownload.mockReset();
+  mockToastSuccess.mockReset();
+  mockToastError.mockReset();
+  mockDownload.mockResolvedValue("saved");
   mockGlobalSearch.mockReturnValue([]);
   mockGeneration.mockResolvedValue([bulbasaur, pikachu]);
   mockTypes.mockResolvedValue({});
@@ -107,6 +120,36 @@ describe("PokedexGrid", () => {
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
 
     await waitFor(() => expect(mockGeneration).toHaveBeenCalledTimes(2));
+  });
+
+  it("confirms a saved missing list with a success toast", async () => {
+    setup();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith("File salvato"));
+    expect(mockToastError).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed save with an error toast", async () => {
+    mockDownload.mockResolvedValue("failed");
+    setup();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith("Salvataggio non riuscito"));
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("stays silent when the user cancels the save picker", async () => {
+    mockDownload.mockResolvedValue("cancelled");
+    setup();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+
+    await waitFor(() => expect(mockDownload).toHaveBeenCalledOnce());
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(mockToastError).not.toHaveBeenCalled();
   });
 
   it("marks the whole set as owned after confirmation", async () => {

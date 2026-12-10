@@ -21,7 +21,7 @@ export function Header({ searchTerm, onSearchChange }: Props) {
   };
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-black/25 bg-sidebar px-3 text-sidebar-foreground md:px-4">
+    <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-black/25 bg-sidebar px-3 pt-[env(safe-area-inset-top)] text-sidebar-foreground md:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger className="text-sidebar-foreground hover:bg-black/20 hover:text-sidebar-foreground focus-visible:border-sidebar-foreground/60 focus-visible:ring-sidebar-foreground/30 max-sm:size-10 dark:hover:bg-black/20" />
         <span

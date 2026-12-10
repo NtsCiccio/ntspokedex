@@ -74,28 +74,12 @@ export default function App() {
     const filename = `pokedex-export-${new Date().toISOString().split("T")[0]}.${format}`;
     const blob = new Blob([contents], { type: mime });
 
-    // Save picker lets the user choose the folder (WebView2/Chromium); the anchor
-    // keeps older engines working by falling back to the default download folder.
-    const picker = window.showSaveFilePicker;
-    if (picker) {
-      try {
-        const handle = await picker({
-          suggestedName: filename,
-          types: [{ description: format.toUpperCase(), accept: { [mime]: [`.${format}`] } }],
-        });
-        const writable = await handle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        toast.success(t("export_success"));
-        return;
-      } catch (error) {
-        // the user closing the dialog must not trigger a second download
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
+    const result = await downloadBlob(blob, filename);
+    if (result === "saved") {
+      toast.success(t("export_success"));
+    } else if (result === "failed") {
+      toast.error(t("download_error"));
     }
-
-    downloadBlob(blob, filename);
-    toast.success(t("export_success"));
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {

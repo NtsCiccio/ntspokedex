@@ -68,7 +68,7 @@ export function Sidebar({
 
   return (
     <SidebarRoot collapsible="icon">
-      <SidebarContent className="pt-3">
+      <SidebarContent className="pt-[calc(0.75rem_+_env(safe-area-inset-top))]">
         <div className="mx-2 mb-3 border-b border-black/20 px-2 pb-3 group-data-[collapsible=icon]:hidden">
           <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
             <span>{t("collection")}</span>
@@ -145,7 +145,7 @@ export function Sidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-black/20 p-2">
+      <SidebarFooter className="border-t border-black/20 px-2 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))]">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>

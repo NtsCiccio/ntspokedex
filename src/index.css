@@ -103,3 +103,12 @@
     background: oklch(0.56 0.2 27 / 0.45);
   }
 }
+
+/* keep toasts clear of the home indicator / gesture bar on mobile;
+   !important beats the bottom offset sonner sets itself */
+@media (max-width: 767px) {
+  [data-sonner-toaster] {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides sonner's own bottom offset */
+    bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+  }
+}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SearchX, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
@@ -63,13 +64,18 @@ export function PokedexGrid({
       <OtherGenerationMatches matches={elsewhere} onGoToGeneration={onGoToGeneration} />
     ) : null;
 
-  const downloadMissing = () => {
+  const downloadMissing = async () => {
     if (missing.length === 0) return;
     const names = missing.map((pokemon) =>
       localizePokemonName(pokemon.id, pokemon.name, i18n.language),
     );
     const blob = new Blob([names.join("\n")], { type: "text/plain" });
-    downloadBlob(blob, `pokedex-missing-${activeGen}.txt`);
+    const result = await downloadBlob(blob, `pokedex-missing-${activeGen}.txt`);
+    if (result === "saved") {
+      toast.success(t("download_success"));
+    } else if (result === "failed") {
+      toast.error(t("download_error"));
+    }
   };
 
   const completeSet = () => {
