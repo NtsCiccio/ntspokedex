@@ -55,6 +55,10 @@ export default function App() {
     });
   };
 
+  const markAllOwned = (ids: number[]) => {
+    setOwnedPokemon((prev) => new Set([...prev, ...ids]));
+  };
+
   const resetFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
@@ -148,6 +152,7 @@ export default function App() {
                   statusFilter={statusFilter}
                   ownedPokemon={ownedPokemon}
                   onToggleOwned={toggleOwned}
+                  onMarkAllOwned={markAllOwned}
                   onReset={resetFilters}
                 />
               </div>

@@ -34,6 +34,7 @@ function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
         statusFilter="all"
         ownedPokemon={new Set()}
         onToggleOwned={() => {}}
+        onMarkAllOwned={() => {}}
         onReset={() => {}}
         {...overrides}
       />
@@ -98,6 +99,16 @@ describe("PokedexGrid", () => {
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
 
     await waitFor(() => expect(mockGeneration).toHaveBeenCalledTimes(2));
+  });
+
+  it("marks the whole set as owned after confirmation", async () => {
+    const onMarkAllOwned = vi.fn();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    setup({ onMarkAllOwned });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Completa il set" }));
+
+    expect(onMarkAllOwned).toHaveBeenCalledWith([1, 25]);
   });
 
   it("closes the detail sheet when the selected Pokémon is filtered out", async () => {

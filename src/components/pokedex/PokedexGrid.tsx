@@ -19,6 +19,7 @@ interface Props {
   statusFilter: string;
   ownedPokemon: Set<number>;
   onToggleOwned: (id: number) => void;
+  onMarkAllOwned: (ids: number[]) => void;
   onReset: () => void;
 }
 
@@ -30,6 +31,7 @@ export function PokedexGrid({
   statusFilter,
   ownedPokemon,
   onToggleOwned,
+  onMarkAllOwned,
   onReset,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -55,6 +57,13 @@ export function PokedexGrid({
     );
     const blob = new Blob([names.join("\n")], { type: "text/plain" });
     downloadBlob(blob, `pokedex-missing-${activeGen}.txt`);
+  };
+
+  const completeSet = () => {
+    const missingIds = missing.map((pokemon) => pokemon.id);
+    if (missingIds.length === 0) return;
+    if (!window.confirm(t("complete_set_confirm", { total: missingIds.length }))) return;
+    onMarkAllOwned(missingIds);
   };
 
   // a filter change must not leave the detail sheet open on a hidden Pokémon
@@ -123,7 +132,10 @@ export function PokedexGrid({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Button size="sm" onClick={completeSet} disabled={missing.length === 0}>
+          {t("complete_set")}
+        </Button>
         <Button
           variant="outline"
           size="sm"
