@@ -6,7 +6,7 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 
 - Chat with the owner, product copy, commit bodies, docs: **Italian**.
 - Code, identifiers, comments, test names, this file: **English**.
-- Comments explain the *why* the code cannot show. No comments that restate the line.
+- Comments explain the _why_ the code cannot show. No comments that restate the line.
 
 ## Hard stops
 
@@ -25,15 +25,15 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 
 ## Layout
 
-| Path | Put here |
-| --- | --- |
-| `src/components/pokedex/` | Pokédex UI (grid, card, detail, toolbar) |
-| `src/components/layout/` | Header, Sidebar, update button |
-| `src/components/ui/` | shadcn components, generated: do not hand-edit unless unavoidable |
-| `src/hooks/` | React hooks with side effects or queries |
-| `src/lib/` | pure logic, no React, unit-testable |
-| `src/services/` | network access |
-| `test/` | vitest tests, mirroring `src/` |
+| Path                      | Put here                                                          |
+| ------------------------- | ----------------------------------------------------------------- |
+| `src/components/pokedex/` | Pokédex UI (grid, card, detail, toolbar)                          |
+| `src/components/layout/`  | Header, Sidebar, update button                                    |
+| `src/components/ui/`      | shadcn components, generated: do not hand-edit unless unavoidable |
+| `src/hooks/`              | React hooks with side effects or queries                          |
+| `src/lib/`                | pure logic, no React, unit-testable                               |
+| `src/services/`           | network access                                                    |
+| `test/`                   | vitest tests, mirroring `src/`                                    |
 
 ## UI rules
 

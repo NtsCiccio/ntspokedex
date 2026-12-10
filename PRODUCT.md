@@ -39,6 +39,8 @@ Funzionalità attuali:
 
 - Sfogliare per generazione, con barra di avanzamento e conteggio `posseduti/totali`.
 - Cercare per nome o numero e filtrare per tutti / posseduti / mancanti, dentro la generazione attiva.
+- Cercare anche fuori dalla generazione attiva: i risultati nelle altre generazioni vengono proposti con la generazione di appartenenza e un clic porta lì.
+- Annullare l'ultima azione di massa ("Completa il set", import) da un avviso.
 - Segnare o togliere un Pokémon dalla collezione (card o dettaglio).
 - Dettaglio con tipi, statistiche base e navigazione precedente/successivo.
 - Scaricare i mancanti di una generazione come `.txt`, con nomi localizzati.
@@ -87,21 +89,21 @@ Vincoli:
 
 Decisioni prese e perché. Se ne cambi una, aggiorna questa tabella nello stesso commit.
 
-| # | Decisione | Perché | Conseguenza accettata |
-| - | --- | --- | --- |
-| 1 | Tauri 2 invece di Electron o sito web | binari piccoli, memoria bassa, stesso codice per desktop e Android | ecosistema plugin più piccolo; alcune API vanno aggiunte come plugin |
-| 2 | `localStorage` invece di file o database | zero backend, zero migrazioni, salvataggio automatico banale | dati persi cancellando il profilo dell'app; il backup è l'export |
-| 3 | PokeAPI a runtime, dataset non incluso | dati sempre aggiornati e app leggera | serve rete per consultare; nessun uso offline dei dati |
-| 4 | Solo UI scura | una palette sola da mantenere e contrasto già verificato | niente tema chiaro per chi lo preferisce |
-| 5 | Componenti shadcn/ui invece di widget ad hoc | coerenza visiva, accessibilità già curata | niente CSS "una tantum" per nuovi controlli |
-| 6 | i18next con italiano come lingua sorgente | stringhe nuove nascono in italiano, l'inglese segue | ogni stringa visibile passa da `t()` |
-| 7 | JSON e CSV come formati di scambio | uno leggibile a macchina, uno apribile in foglio di calcolo | due parser da mantenere, entrambi testati |
-| 8 | Azioni distruttive con conferma (import, completa il set) | evitano di sovrascrivere la collezione per un clic sbagliato | un clic in più nelle azioni di massa |
-| 9 | Release tag-driven con GitHub Actions | una release per tag `vX.Y.Z`, artefatti sempre uguali | il tag deve combaciare con la versione (la CI lo verifica) |
-| 10 | Nessun auto-update: avviso + link a GitHub | il portable Windows non si può aggiornare e Android richiede install manuale | l'utente scarica a mano; nessuna chiave di firma update da custodire |
-| 11 | Windows portable `.exe` invece di installer | avvio senza installazione, niente UAC | SmartScreen avvisa; niente auto-update né integrazione nel sistema |
-| 12 | Android solo `aarch64` | build CI molto più corta, telefoni moderni sono arm64 | niente APK per dispositivi arm32/x86 |
-| 13 | Versione in 5 file allineata a mano | un solo numero verificato dalla CI | bump da ricordare in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` |
+| #   | Decisione                                                 | Perché                                                                       | Conseguenza accettata                                                                                   |
+| --- | --------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 1   | Tauri 2 invece di Electron o sito web                     | binari piccoli, memoria bassa, stesso codice per desktop e Android           | ecosistema plugin più piccolo; alcune API vanno aggiunte come plugin                                    |
+| 2   | `localStorage` invece di file o database                  | zero backend, zero migrazioni, salvataggio automatico banale                 | dati persi cancellando il profilo dell'app; il backup è l'export                                        |
+| 3   | PokeAPI a runtime, dataset non incluso                    | dati sempre aggiornati e app leggera                                         | serve rete per consultare; nessun uso offline dei dati                                                  |
+| 4   | Solo UI scura                                             | una palette sola da mantenere e contrasto già verificato                     | niente tema chiaro per chi lo preferisce                                                                |
+| 5   | Componenti shadcn/ui invece di widget ad hoc              | coerenza visiva, accessibilità già curata                                    | niente CSS "una tantum" per nuovi controlli                                                             |
+| 6   | i18next con italiano come lingua sorgente                 | stringhe nuove nascono in italiano, l'inglese segue                          | ogni stringa visibile passa da `t()`                                                                    |
+| 7   | JSON e CSV come formati di scambio                        | uno leggibile a macchina, uno apribile in foglio di calcolo                  | due parser da mantenere, entrambi testati                                                               |
+| 8   | Azioni distruttive con conferma (import, completa il set) | evitano di sovrascrivere la collezione per un clic sbagliato                 | un clic in più nelle azioni di massa                                                                    |
+| 9   | Release tag-driven con GitHub Actions                     | una release per tag `vX.Y.Z`, artefatti sempre uguali                        | il tag deve combaciare con la versione (la CI lo verifica)                                              |
+| 10  | Nessun auto-update: avviso + link a GitHub                | il portable Windows non si può aggiornare e Android richiede install manuale | l'utente scarica a mano; nessuna chiave di firma update da custodire                                    |
+| 11  | Windows portable `.exe` invece di installer               | avvio senza installazione, niente UAC                                        | SmartScreen avvisa; niente auto-update né integrazione nel sistema                                      |
+| 12  | Android solo `aarch64`                                    | build CI molto più corta, telefoni moderni sono arm64                        | niente APK per dispositivi arm32/x86                                                                    |
+| 13  | Versione in 5 file allineata a mano                       | un solo numero verificato dalla CI                                           | bump da ricordare in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` |
 
 ## Roadmap
 
@@ -109,21 +111,20 @@ Ordinata per valore rispetto al costo. Non è un impegno: è la lista da cui si 
 
 **Prossimo (alto valore, basso costo)**
 
-1. **Annulla dopo le azioni di massa** — toast con "Annulla" su "Completa il set" e import. Evita la perdita più probabile: un clic sbagliato su cento Pokémon.
-2. **Ricerca su tutte le generazioni** — oggi la ricerca è chiusa nella generazione attiva; chi cerca "Pikachu" non sa in che generazione sia.
-3. **Riepilogo collezione** — percentuale totale e generazioni quasi complete in cima alla sidebar, per rispondere a "quanto mi manca?".
+1. **Più collezioni** (una per gioco o per persona) con nome e switch.
+2. **Salvataggio su file** oltre a `localStorage`, così cancellare il profilo non distrugge la collezione.
+3. **Versione web** pubblicata su GitHub Pages: si usa dal browser senza installare.
 
 **Successivo (valore alto, costo medio)**
 
-4. **Più collezioni** (una per gioco o per persona) con nome e switch.
-5. **Salvataggio su file** oltre a `localStorage`, così cancellare il profilo non distrugge la collezione.
-6. **Versione web** pubblicata su GitHub Pages: si usa dal browser senza installare.
-7. **Altre lingue UI** (ES, DE, FR): i nomi dei Pokémon sono già localizzati da PokeAPI.
+4. **Altre lingue UI** (ES, DE, FR): i nomi dei Pokémon sono già localizzati da PokeAPI.
+5. **Dataset offline** (nomi, tipi, sprite in cache) per l'uso senza rete.
 
 **Dopo (costo alto o valore di nicchia)**
 
-8. **Dataset offline** (nomi, tipi, sprite in cache) per l'uso senza rete.
-9. **Auto-update vero** con installer NSIS su Windows.
-10. **Varianti** (shiny, forme regionali) come stato separato dal posseduto.
+6. **Auto-update vero** con installer NSIS su Windows.
+7. **Varianti** (shiny, forme regionali) come stato separato dal posseduto.
+
+Fatte: annulla sulle azioni di massa, ricerca oltre la generazione attiva, riepilogo con percentuale e generazioni quasi complete (0.6.x).
 
 Scartate per ora: account e sincronizzazione cloud, scambi o social, meccaniche di gioco, statistiche competitive.
