@@ -3,11 +3,14 @@ import { SearchX, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
 import { filterPokemon, missingPokemon } from "@/lib/collection";
 import { downloadBlob } from "@/lib/download";
 import { localizePokemonName } from "@/lib/pokemonNames";
+import { outsideGeneration } from "@/lib/search";
 import { fetchPokemonByGeneration } from "@/services/pokeapi";
+import { OtherGenerationMatches } from "./OtherGenerationMatches";
 import { PokemonCard } from "./PokemonCard";
 import { PokemonDetailSheet } from "./PokemonDetailSheet";
 import { PokemonSkeleton } from "./PokemonSkeleton";
@@ -20,6 +23,7 @@ interface Props {
   ownedPokemon: Set<number>;
   onToggleOwned: (id: number) => void;
   onMarkAllOwned: (ids: number[]) => void;
+  onGoToGeneration: (name: string) => void;
   onReset: () => void;
 }
 
@@ -32,6 +36,7 @@ export function PokedexGrid({
   ownedPokemon,
   onToggleOwned,
   onMarkAllOwned,
+  onGoToGeneration,
   onReset,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -49,6 +54,14 @@ export function PokedexGrid({
   const selectedVisible = filteredData.some((pokemon) => pokemon.id === selectedId);
   // "missing" means not owned, regardless of the active search/status filters
   const missing = missingPokemon(data ?? [], ownedPokemon);
+
+  const globalMatches = useGlobalSearch(searchTerm);
+  const elsewhere = outsideGeneration(globalMatches, activeGen, statusFilter, ownedPokemon);
+
+  const otherGenerationPanel =
+    elsewhere.length > 0 ? (
+      <OtherGenerationMatches matches={elsewhere} onGoToGeneration={onGoToGeneration} />
+    ) : null;
 
   const downloadMissing = () => {
     if (missing.length === 0) return;
@@ -107,19 +120,22 @@ export function PokedexGrid({
     const hasFilters = trimmedSearch.length > 0 || statusFilter !== "all";
 
     return (
-      <StateMessage
-        className="rounded-xl border border-dashed"
-        icon={<SearchX className="h-8 w-8 text-muted-foreground" />}
-        title={t("empty_title")}
-        hint={t("empty_hint")}
-        action={
-          hasFilters && (
-            <Button variant="outline" size="sm" onClick={onReset}>
-              {t("reset_filters")}
-            </Button>
-          )
-        }
-      />
+      <>
+        {otherGenerationPanel}
+        <StateMessage
+          className="rounded-xl border border-dashed"
+          icon={<SearchX className="h-8 w-8 text-muted-foreground" />}
+          title={t("empty_title")}
+          hint={t("empty_hint")}
+          action={
+            hasFilters && (
+              <Button variant="outline" size="sm" onClick={onReset}>
+                {t("reset_filters")}
+              </Button>
+            )
+          }
+        />
+      </>
     );
   }
 
@@ -145,6 +161,7 @@ export function PokedexGrid({
           {t("download_missing")}
         </Button>
       </div>
+      {otherGenerationPanel}
       <div className={gridClasses}>
         {filteredData.map((pokemon) => (
           <PokemonCard

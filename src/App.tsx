@@ -56,7 +56,11 @@ export default function App() {
   };
 
   const markAllOwned = (ids: number[]) => {
-    setOwnedPokemon((prev) => new Set([...prev, ...ids]));
+    const previous = ownedPokemon;
+    setOwnedPokemon(new Set([...previous, ...ids]));
+    toast.success(t("complete_set_done", { total: ids.length }), {
+      action: { label: t("undo"), onClick: () => setOwnedPokemon(previous) },
+    });
   };
 
   const resetFilters = () => {
@@ -108,8 +112,11 @@ export default function App() {
         const importedIds = parseOwnedIds(event.target?.result as string);
         // importing replaces the whole collection: confirm before losing current data
         if (!window.confirm(t("import_confirm", { total: importedIds.length }))) return;
+        const previous = ownedPokemon;
         setOwnedPokemon(new Set(importedIds));
-        toast.success(t("import_success", { count: importedIds.length }));
+        toast.success(t("import_success", { count: importedIds.length }), {
+          action: { label: t("undo"), onClick: () => setOwnedPokemon(previous) },
+        });
       } catch {
         toast.error(t("import_error"));
       }
@@ -153,6 +160,7 @@ export default function App() {
                   ownedPokemon={ownedPokemon}
                   onToggleOwned={toggleOwned}
                   onMarkAllOwned={markAllOwned}
+                  onGoToGeneration={setActiveGen}
                   onReset={resetFilters}
                 />
               </div>

@@ -1,4 +1,4 @@
-import { Download, RotateCw, Upload } from "lucide-react";
+import { Check, Download, RotateCw, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -41,6 +41,9 @@ function regionLabel(stat: GenerationStat): string {
   return capitalize(stat.region);
 }
 
+// 90% and up gets the check mark: "almost complete" in the UI
+const ALMOST_COMPLETE = 90;
+
 export function Sidebar({
   stats,
   isLoading,
@@ -66,6 +69,19 @@ export function Sidebar({
   return (
     <SidebarRoot collapsible="icon">
       <SidebarContent className="pt-3">
+        <div className="mx-2 mb-3 border-b border-black/20 px-2 pb-3 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
+            <span>{t("collection")}</span>
+            <span className="tabular-nums text-sidebar-foreground">
+              {owned}/{total} · {Math.round(progress)}%
+            </span>
+          </div>
+          <Progress
+            value={progress}
+            aria-label={t("collection")}
+            className="mt-1.5 h-1 [&_[data-slot=progress-indicator]]:bg-sidebar-foreground [&_[data-slot=progress-track]]:bg-sidebar-foreground/20"
+          />
+        </div>
         <SidebarGroup>
           <SidebarGroupLabel>{t("generation")}</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -92,7 +108,9 @@ export function Sidebar({
                     <SidebarMenuItem key={stat.name}>
                       <SidebarMenuButton
                         isActive={activeGen === stat.name}
-                        tooltip={`${label} · ${stat.owned}/${stat.total}`}
+                        tooltip={`${label} · ${stat.owned}/${stat.total}${
+                          percentage >= ALMOST_COMPLETE ? ` · ${t("almost_complete")}` : ""
+                        }`}
                         onClick={() => selectGeneration(stat.name)}
                         className="h-auto flex-col items-stretch gap-1.5 py-2"
                       >
@@ -104,6 +122,12 @@ export function Sidebar({
                           <span className="ml-auto shrink-0 text-[11px] tabular-nums text-sidebar-foreground/80 group-data-[active]/menu-button:text-sidebar-foreground group-data-[collapsible=icon]:hidden">
                             {stat.owned}/{stat.total}
                           </span>
+                          {percentage >= ALMOST_COMPLETE && (
+                            <Check
+                              aria-hidden="true"
+                              className="h-3 w-3 shrink-0 text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+                            />
+                          )}
                         </span>
                         <span className="h-1 w-full overflow-hidden rounded-full bg-sidebar-foreground/20 group-data-[collapsible=icon]:hidden">
                           <span
@@ -122,19 +146,6 @@ export function Sidebar({
       </SidebarContent>
 
       <SidebarFooter className="border-t border-black/20 p-2">
-        <div className="px-2 py-1 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
-            <span>{t("collection")}</span>
-            <span className="tabular-nums text-sidebar-foreground">
-              {owned}/{total}
-            </span>
-          </div>
-          <Progress
-            value={progress}
-            aria-label={t("collection")}
-            className="mt-1.5 h-1 [&_[data-slot=progress-indicator]]:bg-sidebar-foreground [&_[data-slot=progress-track]]:bg-sidebar-foreground/20"
-          />
-        </div>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>

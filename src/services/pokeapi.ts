@@ -1,4 +1,5 @@
 import { localizePokemonName } from "../lib/pokemonNames";
+import type { SpeciesEntry } from "../lib/search";
 import { capitalize } from "../lib/utils";
 import type {
   GenerationDetailResponse,
@@ -40,6 +41,16 @@ export async function fetchAllGenerationsWithRegions(): Promise<GenerationWithRe
   );
 
   return enriched;
+}
+
+export async function fetchSpeciesIndex(): Promise<SpeciesEntry[]> {
+  const res = await fetch(`${API_BASE}/pokemon-species?limit=2000`);
+  if (!res.ok) throw new Error("Errore nel recupero delle specie");
+  const data: { results: { name: string; url: string }[] } = await res.json();
+  return data.results.map((entry) => ({
+    id: idFromUrl(entry.url),
+    name: capitalize(entry.name),
+  }));
 }
 
 export async function fetchPokemonByGeneration(generationName: string): Promise<Pokemon[]> {

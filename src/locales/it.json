@@ -1,10 +1,12 @@
 {
   "add_to_collection": "Aggiungi alla collezione",
+  "almost_complete": "Quasi completa",
   "app_title": "NTS Pokédex",
   "base_stats": "Statistiche base",
   "collection": "Collezione",
   "complete_set": "Completa il set",
   "complete_set_confirm": "Segnare tutti i {{total}} Pokémon mancanti come posseduti?",
+  "complete_set_done": "{{total}} Pokémon segnati come posseduti",
   "download_missing": "Scarica i mancanti",
   "empty_hint": "Prova a cambiare ricerca o filtro.",
   "empty_title": "Nessun Pokémon trovato",
@@ -12,6 +14,7 @@
   "error_title": "Qualcosa è andato storto",
   "export": "Esporta",
   "export_success": "Collezione esportata",
+  "found_in_other_generations": "Trovato anche in altre generazioni",
   "generation": "Generazioni",
   "generation_singular": "Generazione",
   "import": "Importa",
@@ -23,6 +26,7 @@
   "loading": "Caricamento...",
   "next": "Successivo",
   "open_pokemon": "Apri {{name}}",
+  "other_generations_more": "e altri {{total}}",
   "previous": "Precedente",
   "remove_from_collection": "Rimuovi dalla collezione",
   "reset_filters": "Azzera filtri",
@@ -34,5 +38,6 @@
   "status_missing": "Mancanti",
   "status_owned": "Posseduti",
   "toggle_language": "Cambia lingua",
+  "undo": "Annulla",
   "update_available": "Aggiornamento disponibile: v{{version}}"
 }

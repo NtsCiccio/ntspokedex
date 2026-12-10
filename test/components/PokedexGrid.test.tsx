@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PokedexGrid } from "@/components/pokedex/PokedexGrid";
+import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import {
   fetchPokemonByGeneration,
   fetchPokemonDetail,
@@ -12,10 +13,13 @@ import type { Pokemon } from "@/types/pokemon";
 
 vi.mock("@/services/pokeapi", () => ({
   fetchAllGenerationsWithRegions: vi.fn(),
+  fetchSpeciesIndex: vi.fn(),
   fetchPokemonByGeneration: vi.fn(),
   fetchPokemonDetail: vi.fn(),
   fetchTypeTranslations: vi.fn(),
 }));
+
+vi.mock("@/hooks/useGlobalSearch", () => ({ useGlobalSearch: vi.fn() }));
 
 const bulbasaur: Pokemon = { id: 1, name: "Bulbasaur", sprite: "1.png", types: ["grass"] };
 const pikachu: Pokemon = { id: 25, name: "Pikachu", sprite: "25.png", types: ["electric"] };
@@ -23,6 +27,7 @@ const pikachu: Pokemon = { id: 25, name: "Pikachu", sprite: "25.png", types: ["e
 const mockGeneration = vi.mocked(fetchPokemonByGeneration);
 const mockDetail = vi.mocked(fetchPokemonDetail);
 const mockTypes = vi.mocked(fetchTypeTranslations);
+const mockGlobalSearch = vi.mocked(useGlobalSearch);
 
 function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -35,6 +40,7 @@ function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
         ownedPokemon={new Set()}
         onToggleOwned={() => {}}
         onMarkAllOwned={() => {}}
+        onGoToGeneration={() => {}}
         onReset={() => {}}
         {...overrides}
       />
@@ -53,6 +59,8 @@ beforeEach(() => {
   mockGeneration.mockReset();
   mockDetail.mockReset();
   mockTypes.mockReset();
+  mockGlobalSearch.mockReset();
+  mockGlobalSearch.mockReturnValue([]);
   mockGeneration.mockResolvedValue([bulbasaur, pikachu]);
   mockTypes.mockResolvedValue({});
   mockDetail.mockResolvedValue({
@@ -109,6 +117,33 @@ describe("PokedexGrid", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Completa il set" }));
 
     expect(onMarkAllOwned).toHaveBeenCalledWith([1, 25]);
+  });
+
+  it("offers matches from other generations and switches to them", async () => {
+    const onGoToGeneration = vi.fn();
+    mockGlobalSearch.mockReturnValue([
+      { id: 4, name: "Charmander", generationId: 1, generationName: "generation-i" },
+      { id: 152, name: "Chikorita", generationId: 2, generationName: "generation-ii" },
+    ]);
+    setup({ searchTerm: "c", onGoToGeneration });
+
+    // Chikorita is outside the active generation, Charmander is inside it
+    expect(await screen.findByText("Chikorita")).toBeTruthy();
+    expect(screen.queryByText("Charmander")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Chikorita/ }));
+
+    expect(onGoToGeneration).toHaveBeenCalledWith("generation-ii");
+  });
+
+  it("hides matches in other generations that the status filter excludes", async () => {
+    mockGlobalSearch.mockReturnValue([
+      { id: 152, name: "Chikorita", generationId: 2, generationName: "generation-ii" },
+    ]);
+    setup({ searchTerm: "c", statusFilter: "missing", ownedPokemon: new Set([152]) });
+
+    await screen.findByText("Pikachu");
+    expect(screen.queryByText("Chikorita")).toBeNull();
   });
 
   it("closes the detail sheet when the selected Pokémon is filtered out", async () => {
