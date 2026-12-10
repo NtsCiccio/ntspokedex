@@ -1,6 +1,7 @@
-const RELEASES_API = "https://api.github.com/repos/NtsCiccio/ntspokedex/releases/latest";
+const repo = "NtsCiccio/ntspokedex";
+const RELEASES_API = `https://api.github.com/repos/${repo}/releases/latest`;
 
-export const releasesUrl = "https://github.com/NtsCiccio/ntspokedex/releases";
+export const releasesUrl = `https://github.com/${repo}/releases`;
 
 function parts(version: string): number[] {
   return version

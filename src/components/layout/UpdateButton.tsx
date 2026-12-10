@@ -19,7 +19,8 @@ export function UpdateButton({ className }: Props) {
 
     const check = async () => {
       try {
-        const [current, latest] = await Promise.all([getVersion(), fetchLatestVersion()]);
+        const current = await getVersion();
+        const latest = await fetchLatestVersion();
         if (!cancelled && latest && isNewerVersion(latest, current)) {
           setVersion(latest.replace(/^v/, ""));
         }
@@ -43,7 +44,9 @@ export function UpdateButton({ className }: Props) {
       className={className}
       aria-label={t("update_available", { version })}
       onClick={() => {
-        openUrl(releasesUrl).catch(() => {});
+        openUrl(releasesUrl).catch((error) => {
+          console.error("failed to open the releases page", error);
+        });
       }}
     >
       <Download className="h-4 w-4" />
