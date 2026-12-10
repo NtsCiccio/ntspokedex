@@ -15,7 +15,8 @@
         "title": "NTS Pokédex",
         "width": 800,
         "height": 600,
-        "maximized": true
+        "maximized": true,
+        "backgroundColor": "#1e2426"
       }
     ],
     "security": {
