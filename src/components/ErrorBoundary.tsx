@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background p-8 text-center">
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background p-8 text-center">
         <p className="text-sm font-medium">{i18n.t("error_title")}</p>
         <p className="text-xs text-muted-foreground">{i18n.t("error_hint")}</p>
         <Button variant="outline" size="sm" onClick={() => window.location.reload()}>

@@ -71,7 +71,7 @@ export function PokemonDetailSheet({
         side="right"
         className="w-full gap-0 p-0 data-[side=right]:w-full sm:data-[side=right]:w-3/4"
       >
-        <div className="flex items-center gap-1 border-b p-2 pr-12">
+        <div className="flex items-center gap-1 border-b p-2 pr-12 pt-[calc(0.5rem_+_env(safe-area-inset-top))]">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -167,7 +167,7 @@ export function PokemonDetailSheet({
         </div>
 
         {data && (
-          <SheetFooter className="border-t p-4">
+          <SheetFooter className="border-t p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))]">
             <Button
               className="w-full"
               variant={isOwned ? "secondary" : "default"}

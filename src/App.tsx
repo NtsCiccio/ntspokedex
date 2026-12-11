@@ -113,7 +113,7 @@ export default function App() {
   return (
     <TooltipProvider>
       <SidebarProvider defaultOpen={true}>
-        <div className="flex h-screen w-full flex-col overflow-hidden bg-background">
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
           <Toaster position="bottom-right" richColors />
 
           <Header searchTerm={searchTerm} onSearchChange={setSearchTerm} />
@@ -130,7 +130,7 @@ export default function App() {
               onImportClick={() => fileInputRef.current?.click()}
             />
 
-            <main className="flex-1 overflow-y-auto bg-background">
+            <main className="flex-1 overflow-y-auto bg-background pb-[env(safe-area-inset-bottom)]">
               <PokedexToolbar
                 stat={activeStat}
                 statusFilter={statusFilter}
