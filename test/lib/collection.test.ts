@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { filterPokemon, missingPokemon, parseOwnedIds, serializeOwnedIds } from "@/lib/collection";
+import {
+  filterPokemon,
+  missingPokemon,
+  ownsAnyCard,
+  parseCollection,
+  parseOwnedCards,
+  parseOwnedIds,
+  serializeCollection,
+  serializeOwnedIds,
+} from "@/lib/collection";
 import type { Pokemon } from "@/types/pokemon";
 
 describe("parseOwnedIds", () => {
@@ -51,5 +60,58 @@ describe("serializeOwnedIds", () => {
   it("writes sorted JSON or one id per CSV line", () => {
     expect(serializeOwnedIds([25, 1], "json")).toBe("[\n  1,\n  25\n]");
     expect(serializeOwnedIds([25, 1], "csv")).toBe("1\n25");
+  });
+});
+
+describe("collection export/import", () => {
+  it("writes Pokémon and cards in JSON", () => {
+    expect(serializeCollection([25, 1], ["swsh3-136|reverse", "swsh3-136"], "json")).toBe(
+      JSON.stringify(
+        {
+          pokemon: [1, 25],
+          cards: ["swsh3-136", "swsh3-136|reverse"],
+        },
+        null,
+        2,
+      ),
+    );
+  });
+
+  it("keeps the CSV export Pokémon-only", () => {
+    expect(serializeCollection([25, 1], ["swsh3-136"], "csv")).toBe("1\n25");
+  });
+
+  it("reads the new JSON shape", () => {
+    expect(parseCollection('{"pokemon":[25],"cards":["swsh3-136|reverse"]}')).toEqual({
+      pokemon: [25],
+      cards: ["swsh3-136|reverse"],
+    });
+  });
+
+  it("still reads legacy id arrays and CSV files", () => {
+    expect(parseCollection("[1,2]")).toEqual({ pokemon: [1, 2], cards: [] });
+    expect(parseCollection("1\n2")).toEqual({ pokemon: [1, 2], cards: [] });
+  });
+
+  it("rejects a malformed collection", () => {
+    expect(() => parseCollection('{"pokemon":"nope","cards":[]}')).toThrow();
+    expect(() => parseCollection('{"pokemon":[],"cards":"nope"}')).toThrow();
+    expect(() => parseCollection("{}")).toThrow();
+  });
+});
+
+describe("parseOwnedCards", () => {
+  it("keeps unique non-empty strings", () => {
+    expect(parseOwnedCards('["a","a","",1]')).toEqual(["a"]);
+    expect(() => parseOwnedCards('{"a":1}')).toThrow();
+  });
+});
+
+describe("ownsAnyCard", () => {
+  it("keeps the Pokémon owned while any of its prints is flagged", () => {
+    const owned = new Set(["swsh3-136|reverse", "base1-4"]);
+    expect(ownsAnyCard(owned, ["swsh3-136", "base1-44"])).toBe(true);
+    expect(ownsAnyCard(owned, ["base1-44"])).toBe(false);
+    expect(ownsAnyCard(owned, [])).toBe(false);
   });
 });

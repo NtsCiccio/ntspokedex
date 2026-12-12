@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { SearchX, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,9 @@ interface Props {
   statusFilter: string;
   ownedPokemon: Set<number>;
   onToggleOwned: (id: number) => void;
+  ownedCards: Set<string>;
+  onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
+  onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
   onMarkAllOwned: (ids: number[]) => void;
   onGoToGeneration: (name: string) => void;
   onReset: () => void;
@@ -36,6 +39,9 @@ export function PokedexGrid({
   statusFilter,
   ownedPokemon,
   onToggleOwned,
+  ownedCards,
+  onToggleCard,
+  onToggleVariant,
   onMarkAllOwned,
   onGoToGeneration,
   onReset,
@@ -52,7 +58,6 @@ export function PokedexGrid({
   const { data: typeTranslations } = useTypeTranslations();
 
   const filteredData = filterPokemon(data ?? [], searchTerm, statusFilter, ownedPokemon);
-  const selectedVisible = filteredData.some((pokemon) => pokemon.id === selectedId);
   // "missing" means not owned, regardless of the active search/status filters
   const missing = missingPokemon(data ?? [], ownedPokemon);
 
@@ -85,10 +90,17 @@ export function PokedexGrid({
     onMarkAllOwned(missingIds);
   };
 
-  // a filter change must not leave the detail sheet open on a hidden Pokémon
+  // filters changing under the open sheet close it; marking a Pokémon owned must not
+  const previousFilters = useRef({ activeGen, searchTerm, statusFilter });
   useEffect(() => {
-    if (selectedId !== null && !selectedVisible) setSelectedId(null);
-  }, [selectedId, selectedVisible]);
+    const previous = previousFilters.current;
+    const changed =
+      previous.activeGen !== activeGen ||
+      previous.searchTerm !== searchTerm ||
+      previous.statusFilter !== statusFilter;
+    previousFilters.current = { activeGen, searchTerm, statusFilter };
+    if (changed) setSelectedId(null);
+  }, [activeGen, searchTerm, statusFilter]);
 
   // 130px (not 135) keeps two columns at 320px even when a 15px scrollbar eats width
   const gridClasses =
@@ -187,6 +199,9 @@ export function PokedexGrid({
         onClose={() => setSelectedId(null)}
         isOwned={selectedId !== null && ownedPokemon.has(selectedId)}
         onToggleOwned={onToggleOwned}
+        ownedCards={ownedCards}
+        onToggleCard={onToggleCard}
+        onToggleVariant={onToggleVariant}
         position={selectedIndex >= 0 ? selectedIndex + 1 : 0}
         total={filteredData.length}
         onPrevious={previous ? () => setSelectedId(previous.id) : undefined}

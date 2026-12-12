@@ -15,10 +15,12 @@ arrivano da [PokeAPI](https://pokeapi.co) e la tua collezione resta salvata in l
   Pokémon dalla collezione.
 - **Vedere i dettagli** — tipi, statistiche base e navigazione rapida al Pokémon precedente o
   successivo.
+- **Carte TCG** — nel dettaglio di ogni Pokémon, tutte le sue stampe con set, rarità, varianti
+  segnabili e prezzo indicativo in euro.
 - **Scaricare i mancanti** — per ogni generazione, un file `.txt` con i soli nomi dei Pokémon che
   non possiedi, già nella lingua dell'interfaccia.
-- **Esportare e importare** — backup e trasferimento della collezione in **JSON** o **CSV**, con
-  scelta della cartella in cui salvare.
+- **Esportare e importare** — backup e trasferimento di Pokémon e carte in **JSON**, o dei soli
+  Pokémon in **CSV**, con scelta della cartella in cui salvare.
 - **Italiano e inglese** — l'interfaccia segue la lingua scelta e la ricorda al riavvio.
 
 ## Come funziona
@@ -57,5 +59,7 @@ Ogni release include anche `SHA256SUMS.txt` per verificare i file scaricati.
 ## Dati e crediti
 
 - Dati, sprite e informazioni dei Pokémon: [PokeAPI](https://pokeapi.co).
+- Carte TCG e prezzi indicativi: [TCGdex](https://tcgdex.dev), con dati da Cardmarket e TCGplayer.
+  I prezzi possono non riflettere il valore reale.
 - Pokémon e nomi correlati sono marchi di Nintendo, Creatures Inc. e GAME FREAK Inc. Questo è un
   progetto amatoriale, non affiliato né approvato da Nintendo o da The Pokémon Company.

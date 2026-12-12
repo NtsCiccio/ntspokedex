@@ -48,6 +48,9 @@ function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
         statusFilter="all"
         ownedPokemon={new Set()}
         onToggleOwned={() => {}}
+        ownedCards={new Set()}
+        onToggleCard={() => {}}
+        onToggleVariant={() => {}}
         onMarkAllOwned={() => {}}
         onGoToGeneration={() => {}}
         onReset={() => {}}
@@ -198,5 +201,17 @@ describe("PokedexGrid", () => {
     update({ searchTerm: "pikachu" });
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the detail sheet open when marking the Pokémon owned hides it from the grid", async () => {
+    const { update } = setup({ statusFilter: "missing" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Apri Bulbasaur" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+
+    update({ statusFilter: "missing", ownedPokemon: new Set([1]) });
+
+    // the filters did not change: only marking the Pokémon must not close the sheet
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeNull());
   });
 });

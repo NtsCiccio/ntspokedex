@@ -9,7 +9,16 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useGenerationStats } from "@/hooks/useGenerationStats";
-import { type ExportFormat, parseOwnedIds, serializeOwnedIds } from "@/lib/collection";
+import {
+  type ExportFormat,
+  ownsAnyCard,
+  parseCollection,
+  parseOwnedCards,
+  parseOwnedIds,
+  serializeCollection,
+  toggleCardOwned,
+  toggleVariantOwned,
+} from "@/lib/collection";
 import { downloadBlob } from "@/lib/download";
 
 function loadOwnedIds(): number[] {
@@ -21,6 +30,21 @@ function loadOwnedIds(): number[] {
   }
 }
 
+function withoutId(ids: Set<number>, id: number): Set<number> {
+  if (!ids.has(id)) return ids;
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
+}
+
+function loadOwnedCards(): string[] {
+  try {
+    return parseOwnedCards(localStorage.getItem("ownedCards") ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const { t } = useTranslation();
   const [activeGen, setActiveGen] = useState("generation-i");
@@ -28,6 +52,7 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [ownedPokemon, setOwnedPokemon] = useState<Set<number>>(() => new Set(loadOwnedIds()));
+  const [ownedCards, setOwnedCards] = useState<Set<string>>(() => new Set(loadOwnedCards()));
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const {
@@ -46,6 +71,14 @@ export default function App() {
     }
   }, [ownedPokemon]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem("ownedCards", JSON.stringify(Array.from(ownedCards)));
+    } catch {
+      // storage full or disabled: keep the in-memory state instead of crashing
+    }
+  }, [ownedCards]);
+
   const toggleOwned = (id: number) => {
     setOwnedPokemon((prev) => {
       const next = new Set(prev);
@@ -53,6 +86,31 @@ export default function App() {
       else next.add(id);
       return next;
     });
+  };
+
+  // one rule for both directions: the Pokémon follows its prints
+  const applyCardChange = (dexId: number, next: Set<string>, cardIds: string[]) => {
+    setOwnedCards(next);
+    setOwnedPokemon((prev) =>
+      ownsAnyCard(next, cardIds)
+        ? prev.has(dexId)
+          ? prev
+          : new Set(prev).add(dexId)
+        : withoutId(prev, dexId),
+    );
+  };
+
+  const toggleOwnedCard = (dexId: number, cardId: string, cardIds: string[]) => {
+    applyCardChange(dexId, toggleCardOwned(ownedCards, cardId), cardIds);
+  };
+
+  const toggleOwnedVariant = (
+    dexId: number,
+    cardId: string,
+    variant: string,
+    cardIds: string[],
+  ) => {
+    applyCardChange(dexId, toggleVariantOwned(ownedCards, cardId, variant), cardIds);
   };
 
   const markAllOwned = (ids: number[]) => {
@@ -69,7 +127,7 @@ export default function App() {
   };
 
   const handleExport = async (format: ExportFormat) => {
-    const contents = serializeOwnedIds(Array.from(ownedPokemon), format);
+    const contents = serializeCollection(Array.from(ownedPokemon), Array.from(ownedCards), format);
     const mime = format === "csv" ? "text/csv" : "application/json";
     const filename = `pokedex-export-${new Date().toISOString().split("T")[0]}.${format}`;
     const blob = new Blob([contents], { type: mime });
@@ -93,13 +151,22 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const importedIds = parseOwnedIds(event.target?.result as string);
+        const { pokemon, cards } = parseCollection(event.target?.result as string);
         // importing replaces the whole collection: confirm before losing current data
-        if (!window.confirm(t("import_confirm", { total: importedIds.length }))) return;
-        const previous = ownedPokemon;
-        setOwnedPokemon(new Set(importedIds));
-        toast.success(t("import_success", { count: importedIds.length }), {
-          action: { label: t("undo"), onClick: () => setOwnedPokemon(previous) },
+        if (!window.confirm(t("import_confirm", { total: pokemon.length, cards: cards.length })))
+          return;
+        const previousPokemon = ownedPokemon;
+        const previousCards = ownedCards;
+        setOwnedPokemon(new Set(pokemon));
+        setOwnedCards(new Set(cards));
+        toast.success(t("import_success", { count: pokemon.length }), {
+          action: {
+            label: t("undo"),
+            onClick: () => {
+              setOwnedPokemon(previousPokemon);
+              setOwnedCards(previousCards);
+            },
+          },
         });
       } catch {
         toast.error(t("import_error"));
@@ -143,6 +210,9 @@ export default function App() {
                   statusFilter={statusFilter}
                   ownedPokemon={ownedPokemon}
                   onToggleOwned={toggleOwned}
+                  ownedCards={ownedCards}
+                  onToggleCard={toggleOwnedCard}
+                  onToggleVariant={toggleOwnedVariant}
                   onMarkAllOwned={markAllOwned}
                   onGoToGeneration={setActiveGen}
                   onReset={resetFilters}
