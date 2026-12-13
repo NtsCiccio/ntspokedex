@@ -1,8 +1,9 @@
 [package]
 name = "ntspokedex"
-version = "0.8.0"
+version = "0.9.0"
 description = "A Tauri App"
 authors = ["you"]
+license = "GPL-3.0-or-later"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
