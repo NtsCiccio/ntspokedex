@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NTS Pokédex">
+  <title>NTS Pokédex</title>
+  <rect width="512" height="512" rx="112" fill="#101114"/>
+  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#2a2f36" stroke-width="4"/>
+  <defs>
+    <clipPath id="ball">
+      <circle cx="256" cy="256" r="164"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#ball)">
+    <rect x="92" y="92" width="328" height="164" fill="#f2b632"/>
+    <rect x="92" y="256" width="328" height="164" fill="#22c3d6"/>
+    <rect x="92" y="238" width="328" height="36" fill="#0b0c0e"/>
+  </g>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#0b0c0e" stroke-width="20"/>
+  <circle cx="256" cy="256" r="52" fill="#0b0c0e"/>
+  <circle cx="256" cy="256" r="34" fill="#f4f6f8"/>
+  <circle cx="256" cy="256" r="18" fill="#0b0c0e"/>
+</svg>

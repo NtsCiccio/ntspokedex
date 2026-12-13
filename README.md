@@ -1,65 +1,102 @@
-# NTS Pokédex
+<p align="center">
+  <img src="docs/logo.svg" width="104" height="104" alt="NTS Pokédex logo">
+</p>
 
-Un Pokédex desktop per tenere traccia della propria collezione: quali Pokémon hai, quali ti
-mancano e a che punto sei generazione per generazione.
+<h1 align="center">NTS Pokédex</h1>
 
-Niente account, niente cloud, niente pubblicità. L'app gira sul tuo computer, i dati dei Pokémon
-arrivano da [PokeAPI](https://pokeapi.co) e la tua collezione resta salvata in locale.
+<p align="center">
+  Your Pokémon collection, TCG cards included. On Windows, Linux, macOS and Android.<br>
+  No account, no cloud, no ads: the collection stays on your device.
+</p>
 
-## Cosa puoi fare
+<p align="center">
+  <a href="https://github.com/NtsCiccio/ntspokedex/releases/latest">Download the latest version</a>
+</p>
 
-- **Sfogliare per generazione** — dalla prima alla nona, con il progresso di ogni generazione
-  sempre visibile nella barra laterale.
-- **Cercare e filtrare** — per nome o numero, e filtrare tra tutti, posseduti e mancanti.
-- **Segnare i posseduti** — un clic sulla card (o dal dettaglio) per aggiungere o togliere un
-  Pokémon dalla collezione.
-- **Vedere i dettagli** — tipi, statistiche base e navigazione rapida al Pokémon precedente o
-  successivo.
-- **Carte TCG** — nel dettaglio di ogni Pokémon, tutte le sue stampe con set, rarità, varianti
-  segnabili e prezzo indicativo in euro.
-- **Scaricare i mancanti** — per ogni generazione, un file `.txt` con i soli nomi dei Pokémon che
-  non possiedi, già nella lingua dell'interfaccia.
-- **Esportare e importare** — backup e trasferimento di Pokémon e carte in **JSON**, o dei soli
-  Pokémon in **CSV**, con scelta della cartella in cui salvare.
-- **Italiano e inglese** — l'interfaccia segue la lingua scelta e la ricorda al riavvio.
+![The Pokédex grid with the generation sidebar and collection progress](docs/screenshots/pokedex.jpg)
 
-## Come funziona
+## What it is
 
-Le generazioni sono nella barra laterale, con una barra di avanzamento e il conteggio
-`posseduti/totali`. La griglia mostra i Pokémon della generazione attiva; da qui puoi cercare,
-filtrare e segnare ciò che hai. Il totale della collezione è sempre in fondo alla barra laterale.
+A Pokédex that keeps track of what you actually own: which Pokémon you have marked, which are
+still missing, and how far along you are generation by generation. For each Pokémon you also get
+its Italian TCG printings, with variants and an indicative price.
 
-La collezione viene salvata automaticamente sul dispositivo a ogni modifica. Non c'è niente da
-premere per salvare.
+Pokémon data and sprites come from [PokeAPI](https://pokeapi.co), cards come from
+[TCGdex](https://tcgdex.dev). Browsing the Pokédex needs a connection; your collection works
+offline.
 
-## I tuoi dati
+## What you can do
 
-- La collezione è salvata **solo sul tuo computer**, nel profilo dell'app.
-- Non viene inviato nulla a server tuoi o di terzi: non esistono account né sincronizzazione.
-- I dati e le immagini dei Pokémon vengono richiesti a PokeAPI, quindi serve una connessione a
-  internet per consultare il Pokédex. La collezione, invece, è disponibile anche senza rete.
-- Per non perdere la collezione, usa **Esporta** e conserva il file. **Importa** lo ripristina o
-  lo sposta su un altro computer.
-- Se cambi computer o cancelli il profilo dell'app, la collezione locale può andare persa: il file
-  esportato è il tuo backup.
+- **Browse by generation** — from the first to the ninth, with progress and an `owned/total` count
+  always in view.
+- **Search and filter** — by name or number, and switch between all, owned and missing.
+- **Mark what you own** — one click on a card, or from the detail view, to add or remove a Pokémon.
+- **See the details** — types, base stats, and quick previous/next navigation.
+- **Collect the cards** — every Italian printing of a Pokémon, with set, rarity, variants you can
+  mark one by one, and an indicative price in euro.
+- **Finish a generation** — one button marks every missing Pokémon; another downloads the missing
+  list as numbered `.txt` or `.csv` with number and name, already in your interface language.
+- **Back up your data** — the **Data** panel exports everything (Pokémon and cards) as JSON or the
+  Pokémon alone as CSV, and imports a file back with preview and confirmation.
+- **Switch language** — Italian and English, remembered after a restart.
 
-## Download e installazione
+## Cards
 
-Le versioni pronte all'uso sono nella pagina **Releases** del repository. Sono portable: non
-serve installare nulla.
+Open a Pokémon and switch to the **Cards** tab: each row is a printing, with set, number, rarity and
+the available variants (normal, reverse, holo…). You can mark the card, and a single variant if you
+want: an owned variant counts as an owned card, and an owned card marks the Pokémon automatically.
+Removing the last printing makes the Pokémon missing again.
 
-| Piattaforma | File                                         | Note                                                                                                                                                                         |
-| ----------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows     | `ntspokedex-<version>-windows-x64.exe`       | exe singolo; richiede WebView2, già incluso in Windows 10/11. SmartScreen può avvisare perché l'eseguibile non è firmato                                                     |
-| Linux       | `ntspokedex-<version>-linux-x86_64.AppImage` | `chmod +x` e avvia; richiede `webkit2gtk-4.1` e, su alcune distro, `libfuse2`                                                                                                |
-| macOS       | `ntspokedex-<version>-macos-universal.zip`   | app universale Intel + Apple Silicon. Firma ad-hoc non notarizzata: al primo avvio usa tasto destro → Apri, oppure `xattr -dr com.apple.quarantine /percorso/ntspokedex.app` |
+![A Pokémon detail view with the cards tab, variants and indicative prices](docs/screenshots/cards.jpg)
 
-Ogni release include anche `SHA256SUMS.txt` per verificare i file scaricati.
+Prices are indicative: they come from Cardmarket through TCGdex and may not reflect a card's real
+value. The app is not a price list and is not affiliated with Nintendo, Creatures Inc. or GAME
+FREAK.
 
-## Dati e crediti
+## Your data
 
-- Dati, sprite e informazioni dei Pokémon: [PokeAPI](https://pokeapi.co).
-- Carte TCG e prezzi indicativi: [TCGdex](https://tcgdex.dev), con dati da Cardmarket e TCGplayer.
-  I prezzi possono non riflettere il valore reale.
-- Pokémon e nomi correlati sono marchi di Nintendo, Creatures Inc. e GAME FREAK Inc. Questo è un
-  progetto amatoriale, non affiliato né approvato da Nintendo o da The Pokémon Company.
+- The collection is stored **only on your device**, in the app profile.
+- Nothing is sent to our servers or anyone else's: there are no accounts and no sync.
+- Saving a Pokémon or a card is immediate: every change is written locally.
+- To avoid losing the collection, open **Data**, export a backup and keep it. **Import** restores it
+  or moves it to another device: importing replaces the current collection, so the app shows what
+  the file contains and asks for confirmation first.
+
+![The Data panel with the full JSON backup, the CSV list and an import preview](docs/screenshots/data.jpg)
+
+## Download and install
+
+Ready-to-use builds are on the [Releases](https://github.com/NtsCiccio/ntspokedex/releases) page.
+They are portable: nothing to install.
+
+| Platform | File                                         | How to use                                                                                                                                                            |
+| -------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | `ntspokedex-<version>-windows-x64.exe`       | single exe; needs WebView2, already included in Windows 10/11. SmartScreen may warn because the executable is not signed                                              |
+| Linux    | `ntspokedex-<version>-linux-x86_64.AppImage` | `chmod +x` and run; needs `webkit2gtk-4.1` and, on some distros, `libfuse2`                                                                                           |
+| macOS    | `ntspokedex-<version>-macos-universal.zip`   | universal Intel + Apple Silicon app. Ad-hoc signature, not notarized: on first launch right-click → Open, or `xattr -dr com.apple.quarantine /path/to/ntspokedex.app` |
+| Android  | `ntspokedex-<version>-android-universal.apk` | arm64 phone or tablet (Android 7 or newer). Allow installs from this source when the system asks                                                                      |
+
+Every release also ships `SHA256SUMS.txt` so you can verify the downloaded files.
+
+## Data and credits
+
+- Pokémon data, sprites and information: [PokeAPI](https://pokeapi.co), open source at
+  [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi).
+- TCG cards and indicative prices: [TCGdex](https://tcgdex.dev), open source at
+  [tcgdex/api](https://github.com/tcgdex/api), with data from Cardmarket and TCGplayer.
+- Pokémon and related names are trademarks of Nintendo, Creatures Inc. and GAME FREAK Inc. This is
+  a free, fan-made project, not affiliated with or endorsed by Nintendo or The Pokémon Company.
+- The app contains no ROMs, no game saves and no copyrighted game material: it only shows public
+  API data and card images loaded from TCGdex.
+
+Found a problem or missing something?
+[Open an issue](https://github.com/NtsCiccio/ntspokedex/issues).
+
+## License
+
+Copyright (C) 2026 NTS (NtsCiccio).
+
+This app's code is released under the [GNU General Public License v3.0 or later](LICENSE)
+(`GPL-3.0-or-later`): you can use, study, change and redistribute it, and any distributed derivative
+must stay under the same license. The license covers the code only: Pokémon names, sprites and card
+images remain the property of their respective owners.
