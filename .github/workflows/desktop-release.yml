@@ -34,10 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
       - name: Read app version
         id: app
@@ -63,10 +65,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
 
       - name: Build portable app
-        run: npm run tauri -- build ${{ matrix.build }} --ci
+        run: pnpm run tauri -- build ${{ matrix.build }} --ci
 
       - name: Rename Linux portable
         if: matrix.os == 'ubuntu-22.04'
@@ -99,10 +101,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
       - uses: actions/setup-java@v6
         with:
@@ -133,7 +137,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
 
       - name: Check signing secrets
         env:
@@ -150,7 +154,7 @@ jobs:
         run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
 
       - name: Init Android project
-        run: npx tauri android init --ci
+        run: pnpm exec tauri android init --ci
 
       - name: Configure release signing
         env:
@@ -198,7 +202,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
-        run: npx tauri android build --apk --ci --target aarch64
+        run: pnpm exec tauri android build --apk --ci --target aarch64
 
       - name: Rename Android APK
         run: cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "ntspokedex-${{ steps.app.outputs.version }}-android-universal.apk"

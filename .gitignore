@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Secrets and generated build files
+.env
+.env.*
+*.jks
+*.keystore
+keystore.properties
+src-tauri/gen/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
