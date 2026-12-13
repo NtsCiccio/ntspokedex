@@ -8,128 +8,146 @@ desktop + android (Tauri 2)
 
 ## Users
 
-Utente primario: collezionista (incluso il maintainer) che vuole tracciare la propria collezione Pokémon mentre gioca. L'app è open source e pubblicamente scaricabile: chiunque può usarla, senza account.
+Primary user: a collector (the maintainer included) who wants to track their Pokémon collection
+while playing. The app is open source and publicly downloadable: anyone can use it, without an
+account.
 
-Contesti d'uso:
+Contexts of use:
 
-- Desktop (Windows, Linux, macOS): sessione di gioco o inventario, consultazione rapida.
-- Android (telefono): consultazione al volo mentre si gioca, senza aprire il PC.
+- Desktop (Windows, Linux, macOS): gaming or inventory session, quick lookups.
+- Android (phone): checking on the go while playing, without opening the PC.
 
-Fuori target: utenti che vogliono un social, scambi online o un Pokédex enciclopedico con tutte le meccaniche di gioco.
+Out of scope: people looking for a social network, online trading or an encyclopedic Pokédex with
+every game mechanic.
 
 ## Product Purpose
 
-NTS Pokédex è un tracker personale veloce per sapere quali Pokémon sono posseduti e quali mancano, organizzati per generazione. Il successo è segnare o verificare lo stato della collezione in pochi secondi, senza account né servizi proprietari. Si differenzia da un sito Pokémon generico perché mette al centro il progresso personale e tiene i dati in locale, sotto il controllo dell'utente.
+NTS Pokédex is a fast personal tracker for knowing which Pokémon are owned and which are missing,
+organised by generation. Success means marking or checking the state of the collection in a few
+seconds, with no accounts and no proprietary services. It differs from a generic Pokémon site
+because personal progress is the centre of the app and the data stays local, under the user's
+control.
 
 ## Positioning
 
-Un Pokédex leggero, locale-first e open source, orientato al tracking della collezione invece che alla sola consultazione.
+A lightweight, local-first, open source Pokédex focused on tracking a collection rather than just
+looking things up.
 
 ## Operating Context
 
-- App Tauri 2 con UI React/Vite; stesso codice per desktop e Android.
-- Dati Pokémon e sprite da PokeAPI, carte TCG e prezzi da TCGdex, a runtime: serve rete per consultare, non per vedere la collezione.
-- Collezione salvata sul dispositivo (`localStorage`, chiavi `ownedPokemon` e `ownedCards`).
-- Backup e trasferimento manuale via export/import JSON e CSV.
-- UI bilingue italiano/inglese (i18next, lingua sorgente: italiano).
+- Tauri 2 app with a React/Vite UI; the same code for desktop and Android.
+- Pokémon data and sprites from PokeAPI, TCG cards and prices from TCGdex, at runtime: browsing needs
+  network, viewing the collection does not.
+- Collection stored on the device (`localStorage`, keys `ownedPokemon` and `ownedCards`).
+- Backup and manual transfer through JSON and CSV export/import.
+- UI in Italian and English (i18next, source language: Italian).
 
 ## Capabilities and Constraints
 
-Funzionalità attuali:
+Current features:
 
-- Sfogliare per generazione, con barra di avanzamento e conteggio `posseduti/totali`.
-- Cercare per nome o numero e filtrare per tutti / posseduti / mancanti, dentro la generazione attiva.
-- Cercare anche fuori dalla generazione attiva: i risultati nelle altre generazioni vengono proposti con la generazione di appartenenza e un clic porta lì.
-- Annullare l'ultima azione di massa ("Completa il set", import) da un avviso.
-- Segnare o togliere un Pokémon dalla collezione (card o dettaglio).
-- Dettaglio con tipi, statistiche base e navigazione precedente/successivo, in una modale grande.
-- Scaricare i mancanti di una generazione come `.txt`, con nomi localizzati.
-- "Completa il set": segna come posseduti tutti i mancanti della generazione attiva, dopo conferma.
-- Export/import della collezione in JSON e CSV, con scelta della cartella.
-- Avviso di nuova release: pulsante nell'header che apre la pagina Releases di GitHub.
-- Build distribuite: Windows portable, Linux AppImage, macOS app universale, Android APK firmato.
+- Browsing by generation, with a progress bar and an `owned/total` count.
+- Searching by name or number and filtering all / owned / missing, inside the active generation.
+- Searching outside the active generation too: results in other generations are proposed with their
+  generation, and one click takes you there.
+- Undoing the last bulk action ("Complete the set", import) from a toast.
+- Marking or removing a Pokémon from the collection (card or detail view).
+- Detail view with types, base stats and previous/next navigation, in a large modal.
+- Downloading the missing Pokémon of a generation as `.txt`, with localised names.
+- "Complete the set": marks every missing Pokémon of the active generation as owned, after
+  confirmation.
+- Collection export/import as JSON and CSV, with a folder picker.
+- New release notice: a button in the header that opens the GitHub Releases page.
+- Distributed builds: Windows portable, Linux AppImage, macOS universal app, signed Android APK.
 
-Vincoli:
+Constraints:
 
-- Nessun account, nessun backend.
-- Persistenza locale in `localStorage`: cancellare il profilo dell'app cancella la collezione.
-- PokeAPI e TCGdex come fonti a runtime: nessuna cache offline dei dati.
-- Binari non firmati (Windows, macOS): SmartScreen e Gatekeeper avvisano.
-- Android non ha auto-update: si reinstalla l'APK.
-- UI solo scura, nessun selettore tema.
+- No accounts, no backend.
+- Local persistence in `localStorage`: deleting the app profile deletes the collection.
+- PokeAPI and TCGdex as runtime sources: no offline cache of the data.
+- Unsigned binaries (Windows, macOS): SmartScreen and Gatekeeper warn.
+- Android has no auto-update: the APK is reinstalled by hand.
+- Dark UI only, no theme switcher.
 
 ## Brand Commitments
 
-- Nome prodotto: "NTS Pokédex" / `ntspokedex` (nome tecnico).
-- Progetto open source, repository pubblico.
-- Nessun asset di brand, tono o vincolo visivo vincolante oltre a quanto sopra.
+- Product name: "NTS Pokédex" / `ntspokedex` (technical name).
+- Open source, public repository, code under GPL-3.0-or-later.
+- No brand assets, tone or visual constraints beyond the above.
 
 ## Evidence on Hand
 
-- Codice in questo repository (Tauri + React + TypeScript + Tailwind + shadcn).
-- Dati e immagini da PokeAPI.
-- Localizzazioni: `src/locales/it.json`, `src/locales/en.json`.
-- Nessun testimonial, metrica utente, pricing o materiale marketing: non inventare numeri o claim.
+- Code in this repository (Tauri + React + TypeScript + Tailwind + shadcn).
+- Data and images from PokeAPI.
+- Translations: `src/locales/it.json`, `src/locales/en.json`.
+- No testimonials, user metrics, pricing or marketing material: never invent numbers or claims.
 
 ## Product Principles
 
-1. **Locale prima di tutto**: la collezione appartiene all'utente e resta sotto il suo controllo.
-2. **Tracciamento rapido**: segnare e verificare deve costare il minimo numero di clic.
-3. **Progresso leggibile**: lo stato per generazione si deve capire a colpo d'occhio.
-4. **Affidabile e portabile**: export/import evita lock-in e rende i dati recuperabili.
-5. **Open source, senza fronzoli**: funzionalità concrete prima di feature superflue.
+1. **Local first**: the collection belongs to the user and stays under their control.
+2. **Fast tracking**: marking and checking must cost the fewest possible clicks.
+3. **Readable progress**: the state per generation must be clear at a glance.
+4. **Reliable and portable**: export/import avoids lock-in and keeps data recoverable.
+5. **Open source, no frills**: real features before superfluous ones.
 
 ## Accessibility & Inclusion
 
-- UI in italiano e inglese.
-- Buone pratiche di base: aria-label sui pulsanti icona, focus visibile, target touch almeno 40px su mobile.
-- Nessun requisito formale (WCAG) dichiarato. Da confermare se serve.
+- UI in Italian and English.
+- Basic good practices: `aria-label` on icon buttons, visible focus, touch targets of at least 40px
+  on mobile.
+- No formal requirement (WCAG) declared. To be confirmed if needed.
 
 ## Decisions
 
-Decisioni prese e perché. Se ne cambi una, aggiorna questa tabella nello stesso commit.
+Decisions taken and why. Change one, update this table in the same commit.
 
-| #   | Decisione                                                             | Perché                                                                            | Conseguenza accettata                                                                                   |
-| --- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | Tauri 2 invece di Electron o sito web                                 | binari piccoli, memoria bassa, stesso codice per desktop e Android                | ecosistema plugin più piccolo; alcune API vanno aggiunte come plugin                                    |
-| 2   | `localStorage` invece di file o database                              | zero backend, zero migrazioni, salvataggio automatico banale                      | dati persi cancellando il profilo dell'app; il backup è l'export                                        |
-| 3   | PokeAPI a runtime, dataset non incluso                                | dati sempre aggiornati e app leggera                                              | serve rete per consultare; nessun uso offline dei dati                                                  |
-| 4   | Solo UI scura                                                         | una palette sola da mantenere e contrasto già verificato                          | niente tema chiaro per chi lo preferisce                                                                |
-| 5   | Componenti shadcn/ui invece di widget ad hoc                          | coerenza visiva, accessibilità già curata                                         | niente CSS "una tantum" per nuovi controlli                                                             |
-| 6   | i18next con italiano come lingua sorgente                             | stringhe nuove nascono in italiano, l'inglese segue                               | ogni stringa visibile passa da `t()`                                                                    |
-| 7   | JSON e CSV come formati di scambio                                    | uno leggibile a macchina, uno apribile in foglio di calcolo                       | due parser da mantenere, entrambi testati                                                               |
-| 8   | Azioni distruttive con conferma (import, completa il set)             | evitano di sovrascrivere la collezione per un clic sbagliato                      | un clic in più nelle azioni di massa                                                                    |
-| 9   | Release tag-driven con GitHub Actions                                 | una release per tag `vX.Y.Z`, artefatti sempre uguali                             | il tag deve combaciare con la versione (la CI lo verifica)                                              |
-| 10  | Nessun auto-update: avviso + link a GitHub                            | il portable Windows non si può aggiornare e Android richiede install manuale      | l'utente scarica a mano; nessuna chiave di firma update da custodire                                    |
-| 11  | Windows portable `.exe` invece di installer                           | avvio senza installazione, niente UAC                                             | SmartScreen avvisa; niente auto-update né integrazione nel sistema                                      |
-| 12  | Android solo `aarch64`                                                | build CI molto più corta, telefoni moderni sono arm64                             | niente APK per dispositivi arm32/x86                                                                    |
-| 13  | Versione in 5 file allineata a mano                                   | un solo numero verificato dalla CI                                                | bump da ricordare in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` |
-| 14  | Carte TCG da TCGdex, gratis e senza chiave                            | stampe e varianti in italiano senza backend né chiavi                             | copertura limitata ai set presenti su TCGdex; prezzi presi da Cardmarket                                |
-| 15  | Possesso a due livelli: carta e variante                              | si può dire "ho la carta" senza scegliere quale variante                          | due liste (`ownedPokemon`, `ownedCards`); una variante posseduta implica la carta                       |
-| 16  | Prezzi indicativi in EUR, nessun link esterno                         | l'app non promette valutazioni né assume responsabilità sul mercato               | l'utente verifica altrove; cambiare valuta è solo una preferenza da aggiungere                          |
-| 17  | Dettaglio in modale grande, full-screen su telefono                   | lo stesso contenuto deve restare leggibile su desktop e sotto la safe area mobile | su desktop non si vede più la griglia ai lati della modale                                              |
-| 18  | Una carta posseduta implica il Pokémon; l'ultima carta toglie il flag | spuntare le stampe non deve richiedere di segnare anche il Pokémon                | togliendo l'ultima stampa il Pokémon torna mancante anche se era stato segnato a mano                   |
+| #   | Decision                                                                                   | Why                                                                                               | Accepted consequence                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Tauri 2 instead of Electron or a website                                                   | small binaries, low memory, one codebase for desktop and Android                                  | smaller plugin ecosystem; some APIs have to be added as plugins                                                                                         |
+| 2   | `localStorage` instead of files or a database                                              | zero backend, zero migrations, trivially automatic saving                                         | data lost when the app profile is deleted; the export is the backup                                                                                     |
+| 3   | PokeAPI at runtime, no bundled dataset                                                     | data always current and a light app                                                               | network needed to browse; no offline use of the data                                                                                                    |
+| 4   | Dark UI only                                                                               | one palette to maintain, contrast already verified                                                | no light theme for those who prefer it                                                                                                                  |
+| 5   | shadcn/ui components instead of ad-hoc widgets                                             | visual consistency, accessibility already handled                                                 | no one-off CSS for new controls                                                                                                                         |
+| 6   | i18next with Italian as the source language                                                | new strings are born in Italian, English follows                                                  | every visible string goes through `t()`                                                                                                                 |
+| 7   | JSON and CSV as exchange formats                                                           | one machine-readable, one opens in a spreadsheet                                                  | two parsers to maintain, both tested                                                                                                                    |
+| 8   | Destructive actions ask for confirmation (import, complete the set)                        | they avoid overwriting the collection with a wrong click                                          | one extra click in bulk actions                                                                                                                         |
+| 9   | Tag-driven releases with GitHub Actions                                                    | one release per `vX.Y.Z` tag, artifacts always identical                                          | the tag must match the version (CI verifies it)                                                                                                         |
+| 10  | No auto-update: notice + GitHub link                                                       | the Windows portable cannot update itself and Android requires a manual install                   | the user downloads by hand; no signing key for updates to guard                                                                                         |
+| 11  | Windows portable `.exe` instead of an installer                                            | starts without installation, no UAC                                                               | SmartScreen warns; no auto-update and no system integration                                                                                             |
+| 12  | Android `aarch64` only                                                                     | much shorter CI builds, modern phones are arm64                                                   | no APK for arm32/x86 devices                                                                                                                            |
+| 13  | Version in 4 files, aligned by hand                                                        | a single number verified by CI                                                                    | bump to remember in `package.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`                                                                       |
+| 14  | TCG cards from TCGdex, free and keyless                                                    | Italian printings and variants with no backend and no keys                                        | coverage limited to the sets on TCGdex; prices come from Cardmarket                                                                                     |
+| 15  | Ownership on two levels: card and variant                                                  | you can say "I have the card" without choosing a variant                                          | two lists (`ownedPokemon`, `ownedCards`); an owned variant implies the card                                                                             |
+| 16  | Indicative prices in EUR, no external links                                                | the app promises no valuations and takes no market responsibility                                 | the user checks elsewhere; switching currency is only a preference to add                                                                               |
+| 17  | Detail in a large modal, full screen on phones                                             | the same content must stay readable on desktop and below the mobile safe area                     | on desktop the grid is no longer visible next to the modal                                                                                              |
+| 18  | An owned card implies the Pokémon; removing the last card (or the Pokémon) clears the flag | marking printings must not require marking the Pokémon as well                                    | removing the last printing makes the Pokémon missing even if it was marked by hand; removing the Pokémon removes its printings (local card → dex index) |
+| 19  | A single **Data** panel for export and import, with labels and counts                      | backup and restore are the same mental operation; the dropdown did not explain what the file held | one extra click to export; the panel is the only place to know                                                                                          |
+| 20  | Import is "replace" only, with preview and confirmation inside the panel                   | the preview avoids overwriting the collection with a wrong click                                  | no "merge": merging two collections by hand stays manual                                                                                                |
+| 21  | Missing Pokémon downloadable as numbered TXT or CSV with number + name                     | TXT is read at a glance, CSV opens in Excel and sorts                                             | two formats to maintain, same content                                                                                                                   |
 
 ## Roadmap
 
-Ordinata per valore rispetto al costo. Non è un impegno: è la lista da cui si pesca.
+Ordered by value against cost. Not a commitment: a list to pick from.
 
-**Prossimo (alto valore, basso costo)**
+**Next (high value, low cost)**
 
-1. **Più collezioni** (una per gioco o per persona) con nome e switch.
-2. **Salvataggio su file** oltre a `localStorage`, così cancellare il profilo non distrugge la collezione.
-3. **Versione web** pubblicata su GitHub Pages: si usa dal browser senza installare.
+1. **Multiple collections** (one per game or per person) with a name and a switcher.
+2. **File storage** alongside `localStorage`, so deleting the profile does not destroy the
+   collection.
+3. **Web version** published on GitHub Pages: usable from the browser with nothing to install.
 
-**Successivo (valore alto, costo medio)**
+**Later (high value, medium cost)**
 
-4. **Altre lingue UI** (ES, DE, FR): i nomi dei Pokémon sono già localizzati da PokeAPI.
-5. **Dataset offline** (nomi, tipi, sprite in cache) per l'uso senza rete.
+4. **More UI languages** (ES, DE, FR): Pokémon names are already localised by PokeAPI.
+5. **Offline dataset** (names, types, sprites cached) for use without network.
 
-**Dopo (costo alto o valore di nicchia)**
+**After (high cost or niche value)**
 
-6. **Auto-update vero** con installer NSIS su Windows.
-7. **Varianti** (shiny, forme regionali) come stato separato dal posseduto.
+6. **Real auto-update** with an NSIS installer on Windows.
+7. **Variants** (shiny, regional forms) as a state separate from owned.
 
-Fatte: annulla sulle azioni di massa, ricerca oltre la generazione attiva, riepilogo con percentuale e generazioni quasi complete (0.6.x); carte TCG con varianti e prezzi indicativi (0.8.0).
+Done: undo on bulk actions, search beyond the active generation, summary with percentage and almost
+complete generations (0.6.x); TCG cards with variants and indicative prices (0.8.0).
 
-Scartate per ora: account e sincronizzazione cloud, scambi o social, meccaniche di gioco, statistiche competitive.
+Discarded for now: accounts and cloud sync, trading or social features, game mechanics, competitive
+stats.

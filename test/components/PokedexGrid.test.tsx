@@ -51,6 +51,7 @@ function setup(props: Partial<ComponentProps<typeof PokedexGrid>> = {}) {
         ownedCards={new Set()}
         onToggleCard={() => {}}
         onToggleVariant={() => {}}
+        onCardsLoaded={() => {}}
         onMarkAllOwned={() => {}}
         onGoToGeneration={() => {}}
         onReset={() => {}}
@@ -129,6 +130,7 @@ describe("PokedexGrid", () => {
     setup();
 
     fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "TXT · numerato" }));
 
     await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith("File salvato"));
     expect(mockToastError).not.toHaveBeenCalled();
@@ -139,6 +141,7 @@ describe("PokedexGrid", () => {
     setup();
 
     fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "TXT · numerato" }));
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith("Salvataggio non riuscito"));
     expect(mockToastSuccess).not.toHaveBeenCalled();
@@ -149,6 +152,7 @@ describe("PokedexGrid", () => {
     setup();
 
     fireEvent.click(await screen.findByRole("button", { name: "Scarica i mancanti" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV · numero e nome" }));
 
     await waitFor(() => expect(mockDownload).toHaveBeenCalledOnce());
     expect(mockToastSuccess).not.toHaveBeenCalled();

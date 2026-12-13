@@ -1,11 +1,5 @@
-import { Check, Download, RotateCw, Upload } from "lucide-react";
+import { Check, Database, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import {
   SidebarContent,
@@ -21,7 +15,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { GenerationStat } from "@/hooks/useGenerationStats";
-import type { ExportFormat } from "@/lib/collection";
 import { romanNumeral } from "@/lib/pokemonTypes";
 import { capitalize } from "@/lib/utils";
 
@@ -32,8 +25,7 @@ interface Props {
   onRetry: () => void;
   activeGen: string;
   onGenChange: (value: string) => void;
-  onExport: (format: ExportFormat) => void;
-  onImportClick: () => void;
+  onOpenData: () => void;
 }
 
 function regionLabel(stat: GenerationStat): string {
@@ -51,8 +43,7 @@ export function Sidebar({
   onRetry,
   activeGen,
   onGenChange,
-  onExport,
-  onImportClick,
+  onOpenData,
 }: Props) {
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
@@ -148,28 +139,13 @@ export function Sidebar({
       <SidebarFooter className="border-t border-black/20 px-2 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))]">
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton className="max-sm:h-10" />}>
-                <Download className="h-4 w-4" />
-                <span>{t("export")}</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="end" className="min-w-40">
-                {(["json", "csv"] as const).map((format) => (
-                  <DropdownMenuItem key={format} onClick={() => onExport(format)}>
-                    {format.toUpperCase()}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={onImportClick}
-              tooltip={t("import")}
+              onClick={onOpenData}
+              tooltip={t("data_title")}
               className="max-sm:h-10"
             >
-              <Upload className="h-4 w-4" />
-              <span>{t("import")}</span>
+              <Database className="h-4 w-4" />
+              <span>{t("data_title")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearCardsForDex,
   filterPokemon,
   missingPokemon,
   ownsAnyCard,
+  parseCardDex,
   parseCollection,
   parseOwnedCards,
   parseOwnedIds,
   serializeCollection,
+  serializeMissing,
   serializeOwnedIds,
 } from "@/lib/collection";
 import type { Pokemon } from "@/types/pokemon";
@@ -104,6 +107,49 @@ describe("parseOwnedCards", () => {
   it("keeps unique non-empty strings", () => {
     expect(parseOwnedCards('["a","a","",1]')).toEqual(["a"]);
     expect(() => parseOwnedCards('{"a":1}')).toThrow();
+  });
+});
+
+describe("serializeMissing", () => {
+  const entries = [
+    { id: 1, name: "Bulbasaur" },
+    { id: 25, name: "Pikachu" },
+  ];
+
+  it("numbers the TXT list", () => {
+    expect(serializeMissing(entries, "txt", "numero,nome")).toBe("#001 Bulbasaur\n#025 Pikachu");
+  });
+
+  it("writes header and rows for CSV", () => {
+    expect(serializeMissing(entries, "csv", "numero,nome")).toBe(
+      "numero,nome\n1,Bulbasaur\n25,Pikachu",
+    );
+  });
+});
+
+describe("clearCardsForDex", () => {
+  it("drops the card and its variants when the Pokémon is unmarked", () => {
+    const owned = new Set(["base1-4", "base1-4|holo", "swsh3-136|reverse"]);
+    const dex = { "base1-4": 6, "swsh3-136": 4 };
+
+    expect([...clearCardsForDex(owned, dex, 6)]).toEqual(["swsh3-136|reverse"]);
+  });
+
+  it("keeps cards whose dex is unknown", () => {
+    const owned = new Set(["legacy-card|reverse"]);
+    expect([...clearCardsForDex(owned, {}, 6)]).toEqual(["legacy-card|reverse"]);
+  });
+});
+
+describe("parseCardDex", () => {
+  it("keeps only entries with an integer dex number", () => {
+    expect(parseCardDex('{"base1-4":6,"x":"6","":1}')).toEqual({ "base1-4": 6 });
+  });
+
+  it("rejects anything that is not an object map", () => {
+    expect(() => parseCardDex("[]")).toThrow();
+    expect(() => parseCardDex("null")).toThrow();
+    expect(() => parseCardDex("nope")).toThrow();
   });
 });
 

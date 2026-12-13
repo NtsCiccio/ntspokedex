@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { DataPanel } from "@/components/layout/DataPanel";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PokedexGrid } from "@/components/pokedex/PokedexGrid";
@@ -10,8 +11,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useGenerationStats } from "@/hooks/useGenerationStats";
 import {
+  cardIsOwned,
+  clearCardsForDex,
   type ExportFormat,
   ownsAnyCard,
+  parseCardDex,
   parseCollection,
   parseOwnedCards,
   parseOwnedIds,
@@ -45,6 +49,15 @@ function loadOwnedCards(): string[] {
   }
 }
 
+// card id -> dex number: card ids are set-local, so the app cannot derive this later
+function loadCardDex(): Record<string, number> {
+  try {
+    return parseCardDex(localStorage.getItem("ownedCardDex") ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
   const { t } = useTranslation();
   const [activeGen, setActiveGen] = useState("generation-i");
@@ -53,6 +66,13 @@ export default function App() {
 
   const [ownedPokemon, setOwnedPokemon] = useState<Set<number>>(() => new Set(loadOwnedIds()));
   const [ownedCards, setOwnedCards] = useState<Set<string>>(() => new Set(loadOwnedCards()));
+  const [cardDex, setCardDex] = useState<Record<string, number>>(loadCardDex);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    pokemon: number[];
+    cards: string[];
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const {
@@ -79,13 +99,32 @@ export default function App() {
     }
   }, [ownedCards]);
 
-  const toggleOwned = (id: number) => {
-    setOwnedPokemon((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+  useEffect(() => {
+    try {
+      localStorage.setItem("ownedCardDex", JSON.stringify(cardDex));
+    } catch {
+      // storage full or disabled: keep the in-memory state instead of crashing
+    }
+  }, [cardDex]);
+
+  // remember which Pokémon a print belongs to, so unmarking the Pokémon clears its cards too
+  const rememberOwnedCards = useCallback((dexId: number, cardIds: string[]) => {
+    setCardDex((prev) => {
+      let next: Record<string, number> | null = null;
+      for (const cardId of cardIds) {
+        if (prev[cardId] === dexId) continue;
+        next ??= { ...prev };
+        next[cardId] = dexId;
+      }
+      return next ?? prev;
     });
+  }, []);
+
+  const toggleOwned = (id: number) => {
+    const wasOwned = ownedPokemon.has(id);
+    setOwnedPokemon(wasOwned ? withoutId(ownedPokemon, id) : new Set(ownedPokemon).add(id));
+    // unmarking the Pokémon unmarks its prints: the cards tab must not stay half-owned
+    if (wasOwned) setOwnedCards(clearCardsForDex(ownedCards, cardDex, id));
   };
 
   // one rule for both directions: the Pokémon follows its prints
@@ -101,6 +140,7 @@ export default function App() {
   };
 
   const toggleOwnedCard = (dexId: number, cardId: string, cardIds: string[]) => {
+    rememberOwnedCards(dexId, [cardId]);
     applyCardChange(dexId, toggleCardOwned(ownedCards, cardId), cardIds);
   };
 
@@ -110,8 +150,18 @@ export default function App() {
     variant: string,
     cardIds: string[],
   ) => {
+    rememberOwnedCards(dexId, [cardId]);
     applyCardChange(dexId, toggleVariantOwned(ownedCards, cardId, variant), cardIds);
   };
+
+  // legacy exports carry no card index: rebuild it from the prints as soon as they load
+  const rememberLoadedCards = useCallback(
+    (dexId: number, cardIds: string[]) => {
+      const owned = cardIds.filter((cardId) => cardIsOwned(ownedCards, cardId));
+      if (owned.length > 0) rememberOwnedCards(dexId, owned);
+    },
+    [ownedCards, rememberOwnedCards],
+  );
 
   const markAllOwned = (ids: number[]) => {
     const previous = ownedPokemon;
@@ -152,22 +202,8 @@ export default function App() {
     reader.onload = (event) => {
       try {
         const { pokemon, cards } = parseCollection(event.target?.result as string);
-        // importing replaces the whole collection: confirm before losing current data
-        if (!window.confirm(t("import_confirm", { total: pokemon.length, cards: cards.length })))
-          return;
-        const previousPokemon = ownedPokemon;
-        const previousCards = ownedCards;
-        setOwnedPokemon(new Set(pokemon));
-        setOwnedCards(new Set(cards));
-        toast.success(t("import_success", { count: pokemon.length }), {
-          action: {
-            label: t("undo"),
-            onClick: () => {
-              setOwnedPokemon(previousPokemon);
-              setOwnedCards(previousCards);
-            },
-          },
-        });
+        // the panel shows the counts and asks for confirmation before replacing
+        setPendingImport({ fileName: file.name, pokemon, cards });
       } catch {
         toast.error(t("import_error"));
       }
@@ -175,6 +211,25 @@ export default function App() {
     reader.onerror = () => toast.error(t("import_error"));
     reader.readAsText(file);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    const previousPokemon = ownedPokemon;
+    const previousCards = ownedCards;
+    setOwnedPokemon(new Set(pendingImport.pokemon));
+    setOwnedCards(new Set(pendingImport.cards));
+    setPendingImport(null);
+    setDataOpen(false);
+    toast.success(t("import_success", { count: pendingImport.pokemon.length }), {
+      action: {
+        label: t("undo"),
+        onClick: () => {
+          setOwnedPokemon(previousPokemon);
+          setOwnedCards(previousCards);
+        },
+      },
+    });
   };
 
   return (
@@ -193,8 +248,7 @@ export default function App() {
               onRetry={() => refetchStats()}
               activeGen={activeGen}
               onGenChange={setActiveGen}
-              onExport={handleExport}
-              onImportClick={() => fileInputRef.current?.click()}
+              onOpenData={() => setDataOpen(true)}
             />
 
             <main className="flex-1 overflow-y-auto bg-background pb-[env(safe-area-inset-bottom)]">
@@ -213,6 +267,7 @@ export default function App() {
                   ownedCards={ownedCards}
                   onToggleCard={toggleOwnedCard}
                   onToggleVariant={toggleOwnedVariant}
+                  onCardsLoaded={rememberLoadedCards}
                   onMarkAllOwned={markAllOwned}
                   onGoToGeneration={setActiveGen}
                   onReset={resetFilters}
@@ -228,6 +283,29 @@ export default function App() {
           onChange={handleImport}
           accept=".json,.csv"
           className="hidden"
+        />
+
+        <DataPanel
+          open={dataOpen}
+          onOpenChange={(open) => {
+            setDataOpen(open);
+            if (!open) setPendingImport(null);
+          }}
+          pokemonCount={ownedPokemon.size}
+          cardCount={new Set(Array.from(ownedCards, (key) => key.split("|")[0])).size}
+          onExport={handleExport}
+          onChooseFile={() => fileInputRef.current?.click()}
+          pendingImport={
+            pendingImport
+              ? {
+                  fileName: pendingImport.fileName,
+                  pokemon: pendingImport.pokemon.length,
+                  cards: pendingImport.cards.length,
+                }
+              : null
+          }
+          onConfirmImport={confirmImport}
+          onCancelImport={() => setPendingImport(null)}
         />
       </SidebarProvider>
     </TooltipProvider>

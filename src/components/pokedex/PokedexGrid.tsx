@@ -4,9 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
-import { filterPokemon, missingPokemon } from "@/lib/collection";
+import { filterPokemon, missingPokemon, serializeMissing } from "@/lib/collection";
 import { downloadBlob } from "@/lib/download";
 import { localizePokemonName } from "@/lib/pokemonNames";
 import { outsideGeneration } from "@/lib/search";
@@ -26,6 +32,7 @@ interface Props {
   ownedCards: Set<string>;
   onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
   onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
+  onCardsLoaded: (dexId: number, cardIds: string[]) => void;
   onMarkAllOwned: (ids: number[]) => void;
   onGoToGeneration: (name: string) => void;
   onReset: () => void;
@@ -42,6 +49,7 @@ export function PokedexGrid({
   ownedCards,
   onToggleCard,
   onToggleVariant,
+  onCardsLoaded,
   onMarkAllOwned,
   onGoToGeneration,
   onReset,
@@ -69,13 +77,17 @@ export function PokedexGrid({
       <OtherGenerationMatches matches={elsewhere} onGoToGeneration={onGoToGeneration} />
     ) : null;
 
-  const downloadMissing = async () => {
+  const downloadMissing = async (format: "txt" | "csv") => {
     if (missing.length === 0) return;
-    const names = missing.map((pokemon) =>
-      localizePokemonName(pokemon.id, pokemon.name, i18n.language),
-    );
-    const blob = new Blob([names.join("\n")], { type: "text/plain" });
-    const result = await downloadBlob(blob, `pokedex-missing-${activeGen}.txt`);
+    const entries = missing.map((pokemon) => ({
+      id: pokemon.id,
+      name: localizePokemonName(pokemon.id, pokemon.name, i18n.language),
+    }));
+    const contents = serializeMissing(entries, format, t("missing_csv_header"));
+    const blob = new Blob([contents], {
+      type: format === "csv" ? "text/csv" : "text/plain",
+    });
+    const result = await downloadBlob(blob, `pokedex-missing-${activeGen}.${format}`);
     if (result === "saved") {
       toast.success(t("download_success"));
     } else if (result === "failed") {
@@ -170,14 +182,21 @@ export function PokedexGrid({
         <Button size="sm" onClick={completeSet} disabled={missing.length === 0}>
           {t("complete_set")}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={downloadMissing}
-          disabled={missing.length === 0}
-        >
-          {t("download_missing")}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" size="sm" disabled={missing.length === 0} />}
+          >
+            {t("download_missing")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => downloadMissing("txt")}>
+              {t("download_missing_txt")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadMissing("csv")}>
+              {t("download_missing_csv")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {otherGenerationPanel}
       <div className={gridClasses}>
@@ -202,6 +221,7 @@ export function PokedexGrid({
         ownedCards={ownedCards}
         onToggleCard={onToggleCard}
         onToggleVariant={onToggleVariant}
+        onCardsLoaded={onCardsLoaded}
         position={selectedIndex >= 0 ? selectedIndex + 1 : 0}
         total={filteredData.length}
         onPrevious={previous ? () => setSelectedId(previous.id) : undefined}

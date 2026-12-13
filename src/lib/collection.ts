@@ -126,8 +126,53 @@ export function ownsAnyCard(ownedCards: Set<string>, cardIds: string[]): boolean
   return cardIds.some((cardId) => cardIsOwned(ownedCards, cardId));
 }
 
+// Removing a Pokémon from the collection must also drop its prints. The index maps
+// each stored card id to the dex number it belongs to, since card ids are set-local.
+export function clearCardsForDex(
+  ownedCards: Set<string>,
+  dexOfCard: Record<string, number>,
+  dexId: number,
+): Set<string> {
+  const next = new Set<string>();
+  for (const key of ownedCards) {
+    const cardId = key.split(CARD_SEPARATOR)[0];
+    if (dexOfCard[cardId] !== dexId) next.add(key);
+  }
+  return next;
+}
+
+export function parseCardDex(text: string): Record<string, number> {
+  const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("invalid card index");
+  }
+  return Object.fromEntries(
+    Object.entries(parsed).filter(
+      ([cardId, dexId]) => cardId.length > 0 && Number.isInteger(dexId),
+    ),
+  ) as Record<string, number>;
+}
+
 export function missingPokemon(pokemon: Pokemon[], ownedPokemon: Set<number>): Pokemon[] {
   return pokemon.filter((entry) => !ownedPokemon.has(entry.id));
+}
+
+export interface MissingEntry {
+  id: number;
+  name: string;
+}
+
+export function serializeMissing(
+  entries: MissingEntry[],
+  format: "txt" | "csv",
+  header: string,
+): string {
+  if (format === "csv") {
+    return [header, ...entries.map((entry) => `${entry.id},${entry.name}`)].join("\n");
+  }
+  return entries
+    .map((entry) => `#${entry.id.toString().padStart(3, "0")} ${entry.name}`)
+    .join("\n");
 }
 
 export function filterPokemon(

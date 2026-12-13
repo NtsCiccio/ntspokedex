@@ -11,7 +11,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -40,6 +40,7 @@ interface Props {
   ownedCards: Set<string>;
   onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
   onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
+  onCardsLoaded: (dexId: number, cardIds: string[]) => void;
   position: number;
   total: number;
   onPrevious?: () => void;
@@ -55,6 +56,7 @@ export function PokemonDetailSheet({
   ownedCards,
   onToggleCard,
   onToggleVariant,
+  onCardsLoaded,
   position,
   total,
   onPrevious,
@@ -64,6 +66,14 @@ export function PokemonDetailSheet({
   const { data: typeTranslations } = useTypeTranslations();
   const [tab, setTab] = useState<"details" | "cards">("details");
   const cardsQuery = usePokemonCards(pokemonId, i18n.language, isOpen && tab === "cards");
+
+  useEffect(() => {
+    if (pokemonId === null || cardsQuery.cards.length === 0) return;
+    onCardsLoaded(
+      pokemonId,
+      cardsQuery.cards.map((card) => card.id),
+    );
+  }, [pokemonId, cardsQuery.cards, onCardsLoaded]);
 
   const selectTab = (next: "details" | "cards") => {
     setTab(next);
