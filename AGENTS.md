@@ -69,6 +69,10 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 - Release = commit + `git tag vX.Y.Z` + push of both. The tag must match the app version; CI refuses otherwise.
 - Release jobs: desktop matrix (Windows portable, Linux AppImage) and `android` (signed APK, secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). macOS bills 10x and lives in `macos-build.yml`, manual only.
 
+## Branches
+
+- Work on `develop`. `main` only receives release merges.
+
 ## Product rules
 
 - `PRODUCT.md` holds platform, users, principles and the decision table. A product decision that changes behaviour updates that table in the same commit.
