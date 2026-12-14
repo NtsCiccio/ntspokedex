@@ -61,6 +61,8 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 
 ## Versioning and release
 
+- **Releases are the owner's call**: never bump the version, tag or push a release unless the owner asks for one explicitly.
+- App icons come from `docs/logo.svg`: after changing it run `pnpm icons` and commit `src-tauri/icons/`.
 - **Semver**: fix → patch, feature → minor, breaking → major.
 - **Conventional Commits**: `type(scope): description`, lowercase, imperative, scope optional (`feat(pokedex)`, `fix(ci)`, `test(updates)`, `chore(release)`).
 - A version bump touches, together: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`.
