@@ -12,8 +12,8 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    # an optional platform must not block the release of the others
-    continue-on-error: ${{ matrix.optional == true }}
+    # macOS runners bill 10x: build it on demand, not on every tag
+    if: ${{ !matrix.manual || github.event_name == 'workflow_dispatch' }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +28,7 @@ jobs:
             artifact: ntspokedex-*-windows-x64.exe
           - name: macOS universal app
             os: macos-15-intel
-            optional: true
+            manual: true
             build: --target universal-apple-darwin --bundles app
             artifact: ntspokedex-*-macos-universal.zip
     steps:
