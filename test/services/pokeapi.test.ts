@@ -101,7 +101,7 @@ describe("fetchAllGenerationsWithRegions", () => {
   it("fails instead of returning empty generations", async () => {
     await expect(
       withFetch([["/generation?limit=20", notFound()]], fetchAllGenerationsWithRegions),
-    ).rejects.toThrow(/generazioni/);
+    ).rejects.toThrow(/generations/);
 
     await expect(
       withFetch(
@@ -112,7 +112,7 @@ describe("fetchAllGenerationsWithRegions", () => {
         ],
         fetchAllGenerationsWithRegions,
       ),
-    ).rejects.toThrow(/generazioni/);
+    ).rejects.toThrow(/generations/);
 
     await expect(
       withFetch(
@@ -258,7 +258,7 @@ describe("fetchPokemonDetail", () => {
         ],
         () => fetchPokemonDetail(772, "it"),
       ),
-    ).rejects.toThrow(/dettagli/);
+    ).rejects.toThrow(/details/);
   });
 });
 
@@ -297,6 +297,6 @@ describe("fetchTypeTranslations", () => {
   it("fails when the type list fails", async () => {
     await expect(
       withFetch([["/type?limit=20", notFound()]], () => fetchTypeTranslations("it")),
-    ).rejects.toThrow(/tipi/);
+    ).rejects.toThrow(/types/);
   });
 });

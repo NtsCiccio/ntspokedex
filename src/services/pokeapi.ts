@@ -1,6 +1,7 @@
-import { localizePokemonName } from "../lib/pokemonNames";
-import type { SpeciesEntry } from "../lib/search";
-import { capitalize } from "../lib/utils";
+import { mapLimit } from "@/lib/concurrency";
+import { localizePokemonName } from "@/lib/pokemonNames";
+import type { SpeciesEntry } from "@/lib/search";
+import { capitalize } from "@/lib/utils";
 import type {
   GenerationDetailResponse,
   GenerationListResponse,
@@ -11,9 +12,11 @@ import type {
   PokemonSpeciesResponse,
   TypeDetailResponse,
   TypeListResponse,
-} from "../types/pokemon";
+} from "@/types/pokemon";
 
 const API_BASE = "https://pokeapi.co/api/v2";
+// a generation has 150+ species: PokeAPI asks for fair use, so keep the window small
+const POKEMON_CONCURRENCY = 8;
 
 function idFromUrl(url: string): number {
   const parts = url.split("/").filter(Boolean);
@@ -22,14 +25,14 @@ function idFromUrl(url: string): number {
 
 export async function fetchAllGenerationsWithRegions(): Promise<GenerationWithRegion[]> {
   const listRes = await fetch(`${API_BASE}/generation?limit=20`);
-  if (!listRes.ok) throw new Error("Errore nel recupero delle generazioni");
+  if (!listRes.ok) throw new Error("failed to load generations");
   const listData: GenerationListResponse = await listRes.json();
 
   const enriched = await Promise.all(
     listData.results.map(async (gen) => {
       const id = idFromUrl(gen.url);
       const detailRes = await fetch(gen.url);
-      if (!detailRes.ok) throw new Error("Errore nel recupero delle generazioni");
+      if (!detailRes.ok) throw new Error("failed to load generations");
       const detail: GenerationDetailResponse = await detailRes.json();
       return {
         ...gen,
@@ -45,7 +48,7 @@ export async function fetchAllGenerationsWithRegions(): Promise<GenerationWithRe
 
 export async function fetchSpeciesIndex(): Promise<SpeciesEntry[]> {
   const res = await fetch(`${API_BASE}/pokemon-species?limit=2000`);
-  if (!res.ok) throw new Error("Errore nel recupero delle specie");
+  if (!res.ok) throw new Error("failed to load species");
   const data: { results: { name: string; url: string }[] } = await res.json();
   return data.results.map((entry) => ({
     id: idFromUrl(entry.url),
@@ -55,29 +58,26 @@ export async function fetchSpeciesIndex(): Promise<SpeciesEntry[]> {
 
 export async function fetchPokemonByGeneration(generationName: string): Promise<Pokemon[]> {
   const res = await fetch(`${API_BASE}/generation/${generationName}`);
-  if (!res.ok) throw new Error("Errore nel recupero della generazione");
+  if (!res.ok) throw new Error("failed to load generation");
   const data: GenerationDetailResponse = await res.json();
 
   const ids = data.pokemon_species.map((species) => idFromUrl(species.url));
 
-  const details = await Promise.all(
-    ids.map(async (id: number) => {
-      const pokeRes = await fetch(`${API_BASE}/pokemon/${id}`);
-      if (!pokeRes.ok) throw new Error(`Errore nel recupero del Pokémon ${id}`);
-      const pokeData: PokemonDetailResponse = await pokeRes.json();
+  const details = await mapLimit(ids, POKEMON_CONCURRENCY, async (id: number) => {
+    const pokeRes = await fetch(`${API_BASE}/pokemon/${id}`);
+    if (!pokeRes.ok) throw new Error(`failed to load Pokémon ${id}`);
+    const pokeData: PokemonDetailResponse = await pokeRes.json();
 
-      const sprite =
-        pokeData.sprites.other?.["official-artwork"].front_default ||
-        pokeData.sprites.front_default;
+    const sprite =
+      pokeData.sprites.other?.["official-artwork"].front_default || pokeData.sprites.front_default;
 
-      return {
-        id: pokeData.id,
-        name: capitalize(pokeData.name),
-        sprite,
-        types: pokeData.types.map((t) => t.type.name),
-      };
-    }),
-  );
+    return {
+      id: pokeData.id,
+      name: capitalize(pokeData.name),
+      sprite,
+      types: pokeData.types.map((t) => t.type.name),
+    };
+  });
 
   return details;
 }
@@ -89,7 +89,7 @@ export async function fetchPokemonDetail(id: number, lang: string): Promise<Poke
     fetch(`${API_BASE}/pokemon-species/${id}`).catch(() => null),
   ]);
 
-  if (!pokemonRes.ok) throw new Error("Errore nel recupero dei dettagli");
+  if (!pokemonRes.ok) throw new Error("failed to load details");
 
   const data: PokemonDetailResponse = await pokemonRes.json();
   const speciesData: PokemonSpeciesResponse | null = speciesRes?.ok
@@ -118,7 +118,7 @@ export async function fetchPokemonDetail(id: number, lang: string): Promise<Poke
 
 export async function fetchTypeTranslations(lang: string): Promise<Record<string, string>> {
   const listRes = await fetch(`${API_BASE}/type?limit=20`);
-  if (!listRes.ok) throw new Error("Errore nel recupero dei tipi");
+  if (!listRes.ok) throw new Error("failed to load types");
   const listData: TypeListResponse = await listRes.json();
 
   const translations: Record<string, string> = {};

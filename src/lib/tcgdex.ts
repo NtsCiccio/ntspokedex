@@ -1,4 +1,4 @@
-import type { TcgCardPricing, TcgCardVariants } from "../types/tcgdex";
+import type { TcgCardPricing, TcgCardVariants } from "@/types/tcgdex";
 
 export const CARD_VARIANTS = ["normal", "reverse", "holo", "firstEdition", "wPromo"] as const;
 export type CardVariant = (typeof CARD_VARIANTS)[number];
@@ -71,24 +71,4 @@ export function cardImageUrl(
   size: "low" | "high" = "low",
 ): string | undefined {
   return image ? `${image}/${size}.webp` : undefined;
-}
-
-// the API has no bulk detail endpoint: fetch a bounded number of cards at a time
-export async function mapLimit<T, R>(
-  items: readonly T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-
-  async function worker() {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index]);
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
 }

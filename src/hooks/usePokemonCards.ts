@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { mapLimit } from "@/lib/tcgdex";
+import { mapLimit } from "@/lib/concurrency";
 import { fetchCardsForDex, fetchTcgCard } from "@/services/tcgdex";
 import type { TcgCardDetail } from "@/types/tcgdex";
 
