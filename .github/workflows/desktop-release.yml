@@ -68,7 +68,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build portable app
-        run: pnpm run tauri -- build ${{ matrix.build }} --ci
+        run: pnpm exec tauri build ${{ matrix.build }} --ci
 
       - name: Rename Linux portable
         if: matrix.os == 'ubuntu-22.04'
@@ -142,9 +142,16 @@ jobs:
       - name: Check signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Missing ANDROID_KEYSTORE_BASE64 repository secret"
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -z "${!name}" ] && missing="$missing ANDROID_$name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
             exit 1
           fi
 
@@ -197,11 +204,16 @@ jobs:
               1,
           )
           path.write_text(text)
+          if 'signingConfig = signingConfigs.getByName("release")' not in path.read_text():
+              raise SystemExit("release signing was not wired into app/build.gradle.kts")
           PY
 
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.13846066
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.13846066
         run: pnpm exec tauri android build --apk --ci --target aarch64
 
       - name: Rename Android APK
