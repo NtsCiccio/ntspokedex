@@ -45,7 +45,7 @@ offline.
 Open a Pokémon and switch to the **Cards** tab: each row is a printing, with set, number, rarity and
 the available variants (normal, reverse, holo…). You can mark the card, and a single variant if you
 want: an owned variant counts as an owned card, and an owned card marks the Pokémon automatically.
-Removing the last printing makes the Pokémon missing again.
+Removing the last printing makes the Pokémon missing again. Click a scan to open it at full size.
 
 ![A Pokémon detail view with the cards tab, variants and indicative prices](docs/screenshots/cards.jpg)
 

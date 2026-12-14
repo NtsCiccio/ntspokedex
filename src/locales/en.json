@@ -5,6 +5,7 @@
   "base_stats": "Base stats",
   "cancel": "Cancel",
   "card_image_missing": "Image missing from the API",
+  "card_open_full": "Open {{name}} at full size",
   "card_owned": "Card owned",
   "cards_empty": "No TCG cards found",
   "cards_empty_hint": "TCGdex has no Italian printings for this Pokémon.",

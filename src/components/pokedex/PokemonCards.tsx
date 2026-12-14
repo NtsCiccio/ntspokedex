@@ -1,7 +1,8 @@
-import { Check, Circle, ImageOff, LoaderCircle, SearchX, TriangleAlert } from "lucide-react";
+import { Check, Circle, ImageOff, LoaderCircle, SearchX, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cardIsOwned, variantIsOwned } from "@/lib/collection";
 import {
   CARD_VARIANT_KEYS,
@@ -24,9 +25,10 @@ interface Props {
   onToggleVariant: (cardId: string, variant: string) => void;
 }
 
-function CardThumbnail({ src }: { src?: string }) {
+function CardThumbnail({ card, onOpen }: { card: TcgCardDetail; onOpen: () => void }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
+  const src = cardImageUrl(card.image);
 
   // TCGdex has no scan for every printing: show a placeholder instead of an empty box
   if (!src || failed) {
@@ -44,14 +46,22 @@ function CardThumbnail({ src }: { src?: string }) {
   }
 
   return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-      className="h-20 w-14 shrink-0 rounded bg-muted/40 object-cover"
-    />
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={t("card_open_full", { name: card.name })}
+      onClick={onOpen}
+      className="h-20 w-14 shrink-0 rounded p-0"
+    >
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="h-20 w-14 rounded object-cover"
+      />
+    </Button>
   );
 }
 
@@ -83,6 +93,7 @@ export function PokemonCards({
   onToggleVariant,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const [zoomed, setZoomed] = useState<TcgCardDetail | null>(null);
 
   if (isLoading) {
     return (
@@ -125,7 +136,7 @@ export function PokemonCards({
           const owned = cardIsOwned(ownedCards, card.id);
           return (
             <li key={card.id} className="flex gap-3 p-3">
-              <CardThumbnail src={cardImageUrl(card.image)} />
+              <CardThumbnail card={card} onOpen={() => setZoomed(card)} />
 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{card.name}</p>
@@ -175,6 +186,35 @@ export function PokemonCards({
       <p className="border-t px-3 py-3 text-[11px] leading-relaxed text-muted-foreground">
         {t("cards_price_disclaimer")}
       </p>
+
+      <Dialog open={zoomed !== null} onOpenChange={(open) => !open && setZoomed(null)}>
+        <DialogContent
+          showCloseButton={false}
+          className="w-auto max-w-none gap-2 bg-transparent p-0 shadow-none"
+        >
+          <DialogTitle className="sr-only">{zoomed?.name}</DialogTitle>
+          {zoomed && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 truncate text-xs text-muted-foreground">
+                  {zoomed.name} · {zoomed.set.name}
+                </p>
+                <DialogClose
+                  aria-label={t("close")}
+                  render={<Button variant="secondary" size="icon-sm" />}
+                >
+                  <X />
+                </DialogClose>
+              </div>
+              <img
+                src={cardImageUrl(zoomed.image, "high")}
+                alt={zoomed.name}
+                className="max-h-[80dvh] w-auto max-w-[min(92vw,600px)] rounded-lg bg-muted/40 object-contain shadow-2xl"
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

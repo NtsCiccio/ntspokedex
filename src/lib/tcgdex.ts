@@ -65,8 +65,12 @@ export function formatPrice(price: PricePoint, locale: string): string {
   }
 }
 
-export function cardImageUrl(image: string | undefined): string | undefined {
-  return image ? `${image}/low.webp` : undefined;
+// low is a 245px thumbnail, high is the 600px scan
+export function cardImageUrl(
+  image: string | undefined,
+  size: "low" | "high" = "low",
+): string | undefined {
+  return image ? `${image}/${size}.webp` : undefined;
 }
 
 // the API has no bulk detail endpoint: fetch a bounded number of cards at a time

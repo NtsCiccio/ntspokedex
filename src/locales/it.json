@@ -5,6 +5,7 @@
   "base_stats": "Statistiche base",
   "cancel": "Annulla",
   "card_image_missing": "Immagine non presente nelle API",
+  "card_open_full": "Apri {{name}} a dimensione piena",
   "card_owned": "Carta posseduta",
   "cards_empty": "Nessuna carta TCG trovata",
   "cards_empty_hint": "TCGdex non ha stampe italiane per questo Pokémon.",

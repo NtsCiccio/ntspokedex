@@ -53,6 +53,7 @@ Current features:
 - Undoing the last bulk action ("Complete the set", import) from a toast.
 - Marking or removing a Pokémon from the collection (card or detail view).
 - Detail view with types, base stats and previous/next navigation, in a large modal.
+- Card scans open at full size: the lightbox loads the 600px image from TCGdex, not the thumbnail.
 - Downloading the missing Pokémon of a generation as `.txt`, with localised names.
 - "Complete the set": marks every missing Pokémon of the active generation as owned, after
   confirmation.

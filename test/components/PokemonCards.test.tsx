@@ -96,6 +96,15 @@ describe("PokemonCards", () => {
     expect(screen.getByText("Nessuna carta TCG trovata")).toBeTruthy();
   });
 
+  it("opens the printing at its native size", async () => {
+    setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apri Furret a dimensione piena" }));
+
+    const scan = await screen.findByAltText("Furret");
+    expect(scan.getAttribute("src")).toBe("https://assets.tcgdex.net/it/swsh/swsh3/136/high.webp");
+  });
+
   it("shows a labelled placeholder when the API has no scan", () => {
     render(
       <PokemonCards
