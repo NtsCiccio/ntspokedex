@@ -188,7 +188,8 @@ export function PokemonCards({
       </p>
 
       <Dialog open={zoomed !== null} onOpenChange={(open) => !open && setZoomed(null)}>
-        <DialogContent className="w-auto max-w-none gap-2 bg-transparent p-0 shadow-none">
+        {/* the artwork is wider than the default 384px cap, and cn cannot drop a sm: variant */}
+        <DialogContent className="w-auto max-w-none gap-2 bg-transparent p-0 shadow-none sm:max-w-none">
           <DialogTitle className="sr-only">{zoomed?.name}</DialogTitle>
           {zoomed && (
             <>
