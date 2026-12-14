@@ -19,20 +19,23 @@ export function useGlobalSearch(term: string): GenerationMatch[] {
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-  return useMemo(() => {
-    if (!species.data || !generations.data) return [];
-
-    const generationOf = new Map<number, { id: number; name: string }>();
-    for (const generation of generations.data) {
+  const generationOf = useMemo(() => {
+    const map = new Map<number, { id: number; name: string }>();
+    for (const generation of generations.data ?? []) {
       for (const id of generation.speciesIds) {
-        generationOf.set(id, { id: generation.id, name: generation.name });
+        map.set(id, { id: generation.id, name: generation.name });
       }
     }
+    return map;
+  }, [generations.data]);
+
+  return useMemo(() => {
+    if (!species.data) return [];
 
     return searchSpecies(species.data, term).flatMap((entry) => {
       const generation = generationOf.get(entry.id);
       if (!generation) return [];
       return [{ ...entry, generationId: generation.id, generationName: generation.name }];
     });
-  }, [species.data, generations.data, term]);
+  }, [species.data, generationOf, term]);
 }

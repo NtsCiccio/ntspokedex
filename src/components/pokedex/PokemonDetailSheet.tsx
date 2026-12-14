@@ -11,7 +11,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -66,14 +66,12 @@ export function PokemonDetailSheet({
   const { data: typeTranslations } = useTypeTranslations();
   const [tab, setTab] = useState<"details" | "cards">("details");
   const cardsQuery = usePokemonCards(pokemonId, i18n.language, isOpen && tab === "cards");
+  const cardIds = useMemo(() => cardsQuery.cards.map((card) => card.id), [cardsQuery.cards]);
 
   useEffect(() => {
-    if (pokemonId === null || cardsQuery.cards.length === 0) return;
-    onCardsLoaded(
-      pokemonId,
-      cardsQuery.cards.map((card) => card.id),
-    );
-  }, [pokemonId, cardsQuery.cards, onCardsLoaded]);
+    if (pokemonId === null || cardIds.length === 0) return;
+    onCardsLoaded(pokemonId, cardIds);
+  }, [pokemonId, cardIds, onCardsLoaded]);
 
   const selectTab = (next: "details" | "cards") => {
     setTab(next);
@@ -203,21 +201,10 @@ export function PokemonDetailSheet({
               onRetry={() => cardsQuery.refetch()}
               ownedCards={ownedCards}
               onToggleCard={(cardId) => {
-                if (pokemonId !== null)
-                  onToggleCard(
-                    pokemonId,
-                    cardId,
-                    cardsQuery.cards.map((card) => card.id),
-                  );
+                if (pokemonId !== null) onToggleCard(pokemonId, cardId, cardIds);
               }}
               onToggleVariant={(cardId, variant) => {
-                if (pokemonId !== null)
-                  onToggleVariant(
-                    pokemonId,
-                    cardId,
-                    variant,
-                    cardsQuery.cards.map((card) => card.id),
-                  );
+                if (pokemonId !== null) onToggleVariant(pokemonId, cardId, variant, cardIds);
               }}
             />
           ) : isError ? (

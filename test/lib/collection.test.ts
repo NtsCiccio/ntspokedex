@@ -19,6 +19,7 @@ describe("parseOwnedIds", () => {
     expect(parseOwnedIds("[1,2,3]")).toEqual([1, 2, 3]);
     expect(parseOwnedIds('[1,"2",3.5,null]')).toEqual([1]);
     expect(parseOwnedIds("[1,1,2]")).toEqual([1, 2]);
+    expect(parseOwnedIds("[-1,0,1]")).toEqual([1]);
     expect(parseOwnedIds("\uFEFF[4]")).toEqual([4]);
   });
 
@@ -142,8 +143,10 @@ describe("clearCardsForDex", () => {
 });
 
 describe("parseCardDex", () => {
-  it("keeps only entries with an integer dex number", () => {
-    expect(parseCardDex('{"base1-4":6,"x":"6","":1}')).toEqual({ "base1-4": 6 });
+  it("keeps only entries with a positive integer dex number", () => {
+    expect(parseCardDex('{"base1-4":6,"x":"6","":1,"neg":-1,"zero":0}')).toEqual({
+      "base1-4": 6,
+    });
   });
 
   it("rejects anything that is not an object map", () => {

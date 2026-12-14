@@ -1,4 +1,4 @@
-import type { Pokemon } from "../types/pokemon";
+import type { Pokemon } from "@/types/pokemon";
 
 function parseCSV(text: string): number[] {
   // text is already trimmed: a blank line inside the list is a malformed file, not a whitespace issue
@@ -12,7 +12,8 @@ function parseCSV(text: string): number[] {
 
 function sanitizeIds(value: unknown): number[] {
   if (!Array.isArray(value)) throw new Error("invalid owned list");
-  return [...new Set(value.filter((id): id is number => Number.isInteger(id)))];
+  // dex numbers start at 1: zero and negatives are corrupt input, not extra Pokémon
+  return [...new Set(value.filter((id): id is number => Number.isInteger(id) && id > 0))];
 }
 
 function sanitizeCards(value: unknown): string[] {
@@ -35,6 +36,7 @@ export function parseOwnedIds(text: string): number[] {
 }
 
 export type ExportFormat = "json" | "csv";
+export type StatusFilter = "all" | "owned" | "missing";
 
 export function serializeOwnedIds(ids: number[], format: ExportFormat): string {
   const sorted = [...ids].sort((a, b) => a - b);
@@ -148,7 +150,7 @@ export function parseCardDex(text: string): Record<string, number> {
   }
   return Object.fromEntries(
     Object.entries(parsed).filter(
-      ([cardId, dexId]) => cardId.length > 0 && Number.isInteger(dexId),
+      ([cardId, dexId]) => cardId.length > 0 && Number.isInteger(dexId) && dexId > 0,
     ),
   ) as Record<string, number>;
 }
@@ -178,7 +180,7 @@ export function serializeMissing(
 export function filterPokemon(
   pokemon: Pokemon[],
   searchTerm: string,
-  statusFilter: string,
+  statusFilter: StatusFilter,
   ownedPokemon: Set<number>,
 ): Pokemon[] {
   const trimmedSearch = searchTerm.trim().toLowerCase();
@@ -188,9 +190,9 @@ export function filterPokemon(
       trimmedSearch.length === 0 ||
       entry.name.toLowerCase().includes(trimmedSearch) ||
       entry.id.toString().includes(trimmedSearch);
-    const isOwned = ownedPokemon.has(entry.id);
+    // one comparison covers both directions: "owned" wants true, "missing" wants false
     const matchesStatus =
-      statusFilter === "all" ? true : statusFilter === "owned" ? isOwned : !isOwned;
+      statusFilter === "all" || (statusFilter === "owned") === ownedPokemon.has(entry.id);
     return matchesSearch && matchesStatus;
   });
 }

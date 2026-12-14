@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
-import { filterPokemon, missingPokemon, serializeMissing } from "@/lib/collection";
+import {
+  filterPokemon,
+  missingPokemon,
+  type StatusFilter,
+  serializeMissing,
+} from "@/lib/collection";
 import { downloadBlob } from "@/lib/download";
 import { localizePokemonName } from "@/lib/pokemonNames";
 import { outsideGeneration } from "@/lib/search";
@@ -26,7 +31,7 @@ import { StateMessage } from "./StateMessage";
 interface Props {
   activeGen: string;
   searchTerm: string;
-  statusFilter: string;
+  statusFilter: StatusFilter;
   ownedPokemon: Set<number>;
   onToggleOwned: (id: number) => void;
   ownedCards: Set<string>;

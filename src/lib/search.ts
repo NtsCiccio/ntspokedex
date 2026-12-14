@@ -1,3 +1,5 @@
+import type { StatusFilter } from "./collection";
+
 export interface SpeciesEntry {
   id: number;
   name: string;
@@ -23,7 +25,7 @@ export function searchSpecies(species: SpeciesEntry[], term: string): SpeciesEnt
 export function outsideGeneration(
   matches: GenerationMatch[],
   activeGen: string,
-  statusFilter: string,
+  statusFilter: StatusFilter,
   ownedPokemon: Set<number>,
 ): GenerationMatch[] {
   return matches

@@ -5,7 +5,14 @@ import en from "./locales/en.json";
 import it from "./locales/it.json";
 
 const SUPPORTED_LANGUAGES = ["it", "en"];
-const storedLanguage = localStorage.getItem("language");
+const storedLanguage = (() => {
+  try {
+    return localStorage.getItem("language");
+  } catch {
+    // storage disabled: start in the default language, the switch still works for the session
+    return null;
+  }
+})();
 const initialLanguage =
   storedLanguage && SUPPORTED_LANGUAGES.includes(storedLanguage) ? storedLanguage : "it";
 

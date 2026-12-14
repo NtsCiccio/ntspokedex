@@ -19,20 +19,13 @@ import {
   parseCollection,
   parseOwnedCards,
   parseOwnedIds,
+  type StatusFilter,
   serializeCollection,
   toggleCardOwned,
   toggleVariantOwned,
 } from "@/lib/collection";
 import { downloadBlob } from "@/lib/download";
-
-function loadOwnedIds(): number[] {
-  try {
-    return parseOwnedIds(localStorage.getItem("ownedPokemon") ?? "[]");
-  } catch {
-    // localStorage is user-editable: a corrupted value must not block startup
-    return [];
-  }
-}
+import { readStored, writeStored } from "@/lib/storage";
 
 function withoutId(ids: Set<number>, id: number): Set<number> {
   if (!ids.has(id)) return ids;
@@ -41,32 +34,22 @@ function withoutId(ids: Set<number>, id: number): Set<number> {
   return next;
 }
 
-function loadOwnedCards(): string[] {
-  try {
-    return parseOwnedCards(localStorage.getItem("ownedCards") ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
-// card id -> dex number: card ids are set-local, so the app cannot derive this later
-function loadCardDex(): Record<string, number> {
-  try {
-    return parseCardDex(localStorage.getItem("ownedCardDex") ?? "{}");
-  } catch {
-    return {};
-  }
-}
-
 export default function App() {
   const { t } = useTranslation();
   const [activeGen, setActiveGen] = useState("generation-i");
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const [ownedPokemon, setOwnedPokemon] = useState<Set<number>>(() => new Set(loadOwnedIds()));
-  const [ownedCards, setOwnedCards] = useState<Set<string>>(() => new Set(loadOwnedCards()));
-  const [cardDex, setCardDex] = useState<Record<string, number>>(loadCardDex);
+  const [ownedPokemon, setOwnedPokemon] = useState<Set<number>>(
+    () => new Set(readStored("ownedPokemon", parseOwnedIds, [])),
+  );
+  const [ownedCards, setOwnedCards] = useState<Set<string>>(
+    () => new Set(readStored("ownedCards", parseOwnedCards, [])),
+  );
+  // card id -> dex number: card ids are set-local, so the app cannot derive this later
+  const [cardDex, setCardDex] = useState<Record<string, number>>(() =>
+    readStored("ownedCardDex", parseCardDex, {}),
+  );
   const [dataOpen, setDataOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
@@ -84,27 +67,15 @@ export default function App() {
   const activeStat = stats.find((stat) => stat.name === activeGen);
 
   useEffect(() => {
-    try {
-      localStorage.setItem("ownedPokemon", JSON.stringify(Array.from(ownedPokemon)));
-    } catch {
-      // storage full or disabled: keep the in-memory state instead of crashing
-    }
+    writeStored("ownedPokemon", Array.from(ownedPokemon));
   }, [ownedPokemon]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem("ownedCards", JSON.stringify(Array.from(ownedCards)));
-    } catch {
-      // storage full or disabled: keep the in-memory state instead of crashing
-    }
+    writeStored("ownedCards", Array.from(ownedCards));
   }, [ownedCards]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem("ownedCardDex", JSON.stringify(cardDex));
-    } catch {
-      // storage full or disabled: keep the in-memory state instead of crashing
-    }
+    writeStored("ownedCardDex", cardDex);
   }, [cardDex]);
 
   // remember which Pokémon a print belongs to, so unmarking the Pokémon clears its cards too

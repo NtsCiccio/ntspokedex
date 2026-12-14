@@ -2,16 +2,17 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { GenerationStat } from "@/hooks/useGenerationStats";
+import type { StatusFilter } from "@/lib/collection";
 import { romanNumeral } from "@/lib/pokemonTypes";
 import { capitalize } from "@/lib/utils";
 
 interface Props {
   stat: GenerationStat | undefined;
-  statusFilter: string;
-  onStatusChange: (value: string) => void;
+  statusFilter: StatusFilter;
+  onStatusChange: (value: StatusFilter) => void;
 }
 
-const STATUS_OPTIONS = ["all", "owned", "missing"] as const;
+const STATUS_OPTIONS: readonly StatusFilter[] = ["all", "owned", "missing"];
 
 export function PokedexToolbar({ stat, statusFilter, onStatusChange }: Props) {
   const { t } = useTranslation();
