@@ -67,7 +67,7 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 - **Conventional Commits**: `type(scope): description`, lowercase, imperative, scope optional (`feat(pokedex)`, `fix(ci)`, `test(updates)`, `chore(release)`).
 - A version bump touches, together: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`.
 - Release = commit + `git tag vX.Y.Z` + push of both. The tag must match the app version; CI refuses otherwise.
-- Release jobs: desktop matrix (Windows portable, Linux AppImage, macOS app) and `android` (signed APK, secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). macOS bills 10x and runs only on `workflow_dispatch`.
+- Release jobs: desktop matrix (Windows portable, Linux AppImage) and `android` (signed APK, secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). macOS bills 10x and lives in `macos-build.yml`, manual only.
 
 ## Product rules
 

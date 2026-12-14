@@ -12,8 +12,6 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    # macOS runners bill 10x: build it on demand, not on every tag
-    if: ${{ !matrix.manual || github.event_name == 'workflow_dispatch' }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,11 +24,6 @@ jobs:
             os: windows-latest
             build: --no-bundle
             artifact: ntspokedex-*-windows-x64.exe
-          - name: macOS universal app
-            os: macos-15-intel
-            manual: true
-            build: --target universal-apple-darwin --bundles app
-            artifact: ntspokedex-*-macos-universal.zip
     steps:
       - uses: actions/checkout@v5
 
@@ -50,10 +43,6 @@ jobs:
         run: node -e "const v=require('./src-tauri/tauri.conf.json').version;if('v'+v!==process.env.GITHUB_REF_NAME){console.error('Tag '+process.env.GITHUB_REF_NAME+' does not match app version v'+v);process.exit(1)}"
 
       - uses: dtolnay/rust-toolchain@stable
-
-      - name: Add macOS build targets
-        if: startsWith(matrix.os, 'macos')
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -78,16 +67,6 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: Copy-Item "src-tauri/target/release/ntspokedex.exe" "ntspokedex-${{ steps.app.outputs.version }}-windows-x64.exe"
-
-      - name: Ad-hoc sign macOS app
-        if: startsWith(matrix.os, 'macos')
-        run: |
-          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)
-          codesign --force --deep --sign - "$APP"
-
-      - name: Package macOS portable
-        if: startsWith(matrix.os, 'macos')
-        run: ditto -c -k --keepParent "src-tauri/target/universal-apple-darwin/release/bundle/macos/"*.app "ntspokedex-${{ steps.app.outputs.version }}-macos-universal.zip"
 
       - uses: actions/upload-artifact@v7
         with:

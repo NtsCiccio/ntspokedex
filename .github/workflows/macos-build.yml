@@ -1,0 +1,53 @@
+name: macOS build
+
+# macOS runners bill ten times the Linux rate, so the universal app is built
+# on demand instead of on every tag. Download the zip from the run artifacts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS universal app
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Read app version
+        id: app
+        run: node -e "const fs=require('fs');const v=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8')).version;fs.appendFileSync(process.env.GITHUB_OUTPUT,'version='+v+'\n')"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec tauri build --target universal-apple-darwin --bundles app --ci
+
+      - name: Ad-hoc sign macOS app
+        run: |
+          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)
+          codesign --force --deep --sign - "$APP"
+
+      - name: Package macOS portable
+        run: ditto -c -k --keepParent "src-tauri/target/universal-apple-darwin/release/bundle/macos/"*.app "ntspokedex-${{ steps.app.outputs.version }}-macos-universal.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: ntspokedex-*-macos-universal.zip
+          if-no-files-found: error
