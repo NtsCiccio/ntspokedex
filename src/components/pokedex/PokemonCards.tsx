@@ -188,10 +188,7 @@ export function PokemonCards({
       </p>
 
       <Dialog open={zoomed !== null} onOpenChange={(open) => !open && setZoomed(null)}>
-        <DialogContent
-          showCloseButton={false}
-          className="w-auto max-w-none gap-2 bg-transparent p-0 shadow-none"
-        >
+        <DialogContent className="w-auto max-w-none gap-2 bg-transparent p-0 shadow-none">
           <DialogTitle className="sr-only">{zoomed?.name}</DialogTitle>
           {zoomed && (
             <>
