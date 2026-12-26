@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   Ruler,
   Scale,
+  Star,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -26,8 +27,11 @@ import {
 } from "@/components/ui/sheet";
 import { usePokemonCards } from "@/hooks/usePokemonCards";
 import { useTypeTranslations } from "@/hooks/useTypeTranslations";
+import { type PokemonTarget, pokemonWishlistKey, type WishlistKind } from "@/lib/collectionModel";
+import { localizePokemonForm } from "@/lib/pokemonForms";
 import { typeClass } from "@/lib/pokemonTypes";
 import { fetchPokemonDetail } from "@/services/pokeapi";
+import type { TcgCardDetail } from "@/types/tcgdex";
 import { PokemonCards } from "./PokemonCards";
 import { StateMessage } from "./StateMessage";
 
@@ -40,11 +44,17 @@ interface Props {
   ownedCards: Set<string>;
   onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
   onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
-  onCardsLoaded: (dexId: number, cardIds: string[]) => void;
+  onCardsLoaded: (dexId: number, cards: TcgCardDetail[]) => void;
   position: number;
   total: number;
   onPrevious?: () => void;
   onNext?: () => void;
+  cardQuantities?: Record<string, number>;
+  onSetCardQuantity?: (dexId: number, cardId: string, variant: string, quantity: number) => void;
+  wishlist?: Set<string>;
+  onToggleWishlist?: (kind: WishlistKind, itemKey: string, present: boolean) => void;
+  isPokemonTargetOwned?: (target: PokemonTarget) => boolean;
+  onTogglePokemonTarget?: (target: PokemonTarget, owned: boolean) => void;
 }
 
 export function PokemonDetailSheet({
@@ -61,6 +71,12 @@ export function PokemonDetailSheet({
   total,
   onPrevious,
   onNext,
+  cardQuantities,
+  onSetCardQuantity,
+  wishlist,
+  onToggleWishlist,
+  isPokemonTargetOwned,
+  onTogglePokemonTarget,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { data: typeTranslations } = useTypeTranslations();
@@ -69,9 +85,9 @@ export function PokemonDetailSheet({
   const cardIds = useMemo(() => cardsQuery.cards.map((card) => card.id), [cardsQuery.cards]);
 
   useEffect(() => {
-    if (pokemonId === null || cardIds.length === 0) return;
-    onCardsLoaded(pokemonId, cardIds);
-  }, [pokemonId, cardIds, onCardsLoaded]);
+    if (pokemonId === null || cardsQuery.cards.length === 0) return;
+    onCardsLoaded(pokemonId, cardsQuery.cards);
+  }, [pokemonId, cardsQuery.cards, onCardsLoaded]);
 
   const selectTab = (next: "details" | "cards") => {
     setTab(next);
@@ -206,6 +222,15 @@ export function PokemonDetailSheet({
               onToggleVariant={(cardId, variant) => {
                 if (pokemonId !== null) onToggleVariant(pokemonId, cardId, variant, cardIds);
               }}
+              cardQuantities={cardQuantities}
+              onSetQuantity={
+                onSetCardQuantity && pokemonId !== null
+                  ? (cardId, variant, quantity) =>
+                      onSetCardQuantity(pokemonId, cardId, variant, quantity)
+                  : undefined
+              }
+              wishlist={wishlist}
+              onToggleWishlist={onToggleWishlist}
             />
           ) : isError ? (
             <StateMessage
@@ -271,14 +296,99 @@ export function PokemonDetailSheet({
                   </div>
                 ))}
               </div>
+
+              {onTogglePokemonTarget && (
+                <div className="mx-4 mb-4 space-y-2 border-t pt-4">
+                  <h3 className="text-sm font-semibold">{t("forms_and_shiny")}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const shinyTarget: PokemonTarget = { dexId: data.id, form: "", shiny: true };
+                      const shinyOwned = isPokemonTargetOwned?.(shinyTarget) ?? false;
+                      return (
+                        <>
+                          <Button
+                            size="sm"
+                            variant={shinyOwned ? "default" : "outline"}
+                            aria-pressed={shinyOwned}
+                            className="max-sm:h-10"
+                            onClick={() => onTogglePokemonTarget(shinyTarget, !shinyOwned)}
+                          >
+                            {shinyOwned ? (
+                              <CheckCircle2 className="h-4 w-4" />
+                            ) : (
+                              <Circle className="h-4 w-4" />
+                            )}
+                            {t("shiny")}
+                          </Button>
+                          {data.shinySprite && (
+                            <img
+                              src={data.shinySprite}
+                              alt=""
+                              className="h-10 w-10 object-contain"
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
+                    {(data.forms ?? []).map((form) => {
+                      const target: PokemonTarget = {
+                        dexId: data.id,
+                        form: form.form,
+                        shiny: false,
+                      };
+                      const owned = isPokemonTargetOwned?.(target) ?? false;
+                      const regionLabel =
+                        form.region === "alola"
+                          ? t("form_region_alola")
+                          : form.region === "galar"
+                            ? t("form_region_galar")
+                            : form.region === "hisui"
+                              ? t("form_region_hisui")
+                              : t("form_region_paldea");
+                      const breedLabel =
+                        form.breed === "combat-breed"
+                          ? t("form_breed_combat_breed")
+                          : form.breed === "blaze-breed"
+                            ? t("form_breed_blaze_breed")
+                            : form.breed === "aqua-breed"
+                              ? t("form_breed_aqua_breed")
+                              : undefined;
+                      const label = localizePokemonForm(
+                        data.localizedName,
+                        form,
+                        i18n.language,
+                        regionLabel,
+                        breedLabel,
+                      );
+                      return (
+                        <Button
+                          key={form.form}
+                          size="sm"
+                          variant={owned ? "default" : "outline"}
+                          aria-pressed={owned}
+                          className="max-sm:h-10"
+                          onClick={() => onTogglePokemonTarget(target, !owned)}
+                        >
+                          {owned ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : (
+                            <Circle className="h-4 w-4" />
+                          )}
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
 
         {data && tab === "details" && (
-          <SheetFooter className="border-t p-4">
+          <SheetFooter className="flex-col gap-2 border-t p-4 sm:flex-row">
             <Button
-              className="w-full"
+              className="w-full max-sm:h-10"
               variant={isOwned ? "secondary" : "default"}
               onClick={() => onToggleOwned(data.id)}
             >
@@ -294,6 +404,25 @@ export function PokemonDetailSheet({
                 </>
               )}
             </Button>
+            {onToggleWishlist &&
+              (() => {
+                const key = pokemonWishlistKey(data.id);
+                const wishlisted = wishlist?.has(key) ?? false;
+                return (
+                  <Button
+                    variant={wishlisted ? "default" : "outline"}
+                    className="w-full max-sm:h-10 sm:w-auto"
+                    aria-pressed={wishlisted}
+                    aria-label={t(wishlisted ? "wishlist_remove_item" : "wishlist_add_item", {
+                      name: data.localizedName,
+                    })}
+                    onClick={() => onToggleWishlist("pokemon", key, !wishlisted)}
+                  >
+                    <Star className={wishlisted ? "h-4 w-4 fill-current" : "h-4 w-4"} />
+                    {t("wishlist")}
+                  </Button>
+                );
+              })()}
           </SheetFooter>
         )}
       </SheetContent>

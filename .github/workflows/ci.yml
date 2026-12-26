@@ -34,6 +34,69 @@ jobs:
 
       - run: pnpm run build
 
+  server:
+    name: Server checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --dir server typecheck
+
+      - run: pnpm --dir server test
+
+      - run: pnpm --dir server build
+
+  server-image:
+    name: Server image smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build image
+        run: docker build -t ntspokedex-server:ci .
+
+      - name: Smoke test image
+        run: |
+          docker run -d --name pokedex-smoke -p 3000:3000 \
+            -e NODE_ENV=development \
+            -e PUBLIC_URL=http://localhost:3000 \
+            -e BETTER_AUTH_SECRET=ci-smoke-secret-0123456789abcdef \
+            ntspokedex-server:ci
+          trap 'docker logs pokedex-smoke || true; docker rm -f pokedex-smoke || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/healthz >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/healthz
+          curl -fsS http://127.0.0.1:3000/api/v1/info
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:3000/manifest.webmanifest
+          curl -fsS http://127.0.0.1:3000/sw.js
+          setup_code=$(docker logs pokedex-smoke 2>&1 | sed -n 's/.*First admin setup code: //p' | head -n1)
+          test -n "$setup_code"
+          curl -fsS -D /tmp/setup-headers -o /tmp/setup.json \
+            -H 'Content-Type: application/json' \
+            -d "{\"code\":\"$setup_code\",\"username\":\"admin\",\"password\":\"password123\"}" \
+            http://127.0.0.1:3000/api/v1/setup
+          token=$(awk 'tolower($1)=="set-auth-token:" {print $2}' /tmp/setup-headers | tr -d '\r')
+          test -n "$token"
+          epoch=$(curl -fsS http://127.0.0.1:3000/api/v1/info | jq -r .serverEpoch)
+          curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+            -d "{\"since\":0,\"epoch\":$epoch,\"mutations\":[{\"id\":\"ci-1\",\"type\":\"collection.upsert\",\"collectionId\":\"ci-collection\",\"name\":\"CI\",\"order\":0}]}" \
+            http://127.0.0.1:3000/api/v1/sync \
+            | jq -e --argjson epoch "$epoch" '.epoch == $epoch and (.changes | length) >= 1' >/dev/null
+
   desktop-check:
     name: Desktop build check
     runs-on: ubuntu-22.04

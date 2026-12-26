@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readStored, writeStored } from "@/lib/storage";
 
 describe("storage", () => {
   beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
 
   it("round-trips a value", () => {
     writeStored("owned", [1, 2]);
@@ -28,5 +29,34 @@ describe("storage", () => {
         [],
       ),
     ).toEqual([]);
+  });
+
+  it("returns the fallback when reading localStorage throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("security error");
+    });
+    const parse = vi.fn((raw: string): string[] => JSON.parse(raw));
+
+    expect(readStored("key", parse, ["fallback"])).toEqual(["fallback"]);
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it("does not throw when writing fails and keeps the previous value", () => {
+    writeStored("owned", [1]);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+
+    expect(() => writeStored("owned", [2])).not.toThrow();
+    vi.restoreAllMocks();
+    expect(readStored("owned", JSON.parse, [])).toEqual([1]);
+  });
+
+  it("does not throw when the value cannot be serialized and leaves storage untouched", () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+
+    expect(() => writeStored("broken", circular)).not.toThrow();
+    expect(localStorage.getItem("broken")).toBeNull();
   });
 });

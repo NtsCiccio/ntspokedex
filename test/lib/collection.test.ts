@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardIsOwned,
   clearCardsForDex,
   filterPokemon,
   missingPokemon,
@@ -11,6 +12,10 @@ import {
   serializeCollection,
   serializeMissing,
   serializeOwnedIds,
+  toggleCardOwned,
+  toggleVariantOwned,
+  variantIsOwned,
+  variantKey,
 } from "@/lib/collection";
 import type { Pokemon } from "@/types/pokemon";
 
@@ -35,6 +40,11 @@ describe("parseOwnedIds", () => {
     expect(() => parseOwnedIds("")).toThrow();
     expect(() => parseOwnedIds("1,,2")).toThrow();
     expect(() => parseOwnedIds("0x10")).toThrow();
+  });
+
+  it("accepts a BOM, whitespace and duplicates in JSON and CSV input", () => {
+    expect(parseOwnedIds("\uFEFF[4, 4, 5]")).toEqual([4, 5]);
+    expect(parseOwnedIds("\uFEFF 4 \r\n 4, 5 ")).toEqual([4, 5]);
   });
 });
 
@@ -97,17 +107,38 @@ describe("collection export/import", () => {
     expect(parseCollection("1\n2")).toEqual({ pokemon: [1, 2], cards: [] });
   });
 
+  it("cleans legacy JSON arrays and CSV files and leaves cards empty", () => {
+    expect(parseCollection('\uFEFF[2, "2", 0, 1, 1]')).toEqual({ pokemon: [2, 1], cards: [] });
+    expect(parseCollection("2,2\r\n1\n")).toEqual({ pokemon: [2, 1], cards: [] });
+  });
+
+  it("cleans the JSON object fields and accepts a BOM", () => {
+    expect(parseCollection(' \uFEFF {"pokemon":[2,2,0,"3"],"cards":["c","c","",4]} \n')).toEqual({
+      pokemon: [2],
+      cards: ["c"],
+    });
+  });
+
+  it("defaults a missing cards field to an empty list but still requires pokemon", () => {
+    expect(parseCollection('{"pokemon":[1]}')).toEqual({ pokemon: [1], cards: [] });
+    expect(() => parseCollection('{"cards":[]}')).toThrow();
+  });
+
   it("rejects a malformed collection", () => {
     expect(() => parseCollection('{"pokemon":"nope","cards":[]}')).toThrow();
     expect(() => parseCollection('{"pokemon":[],"cards":"nope"}')).toThrow();
+    expect(() => parseCollection('{"pokemon":[],"cards":null}')).toThrow();
     expect(() => parseCollection("{}")).toThrow();
+    expect(() => parseCollection('{"pokemon":[]} trailing')).toThrow();
   });
 });
 
 describe("parseOwnedCards", () => {
   it("keeps unique non-empty strings", () => {
     expect(parseOwnedCards('["a","a","",1]')).toEqual(["a"]);
+    expect(parseOwnedCards('\uFEFF["a","b"]')).toEqual(["a", "b"]);
     expect(() => parseOwnedCards('{"a":1}')).toThrow();
+    expect(() => parseOwnedCards("[] trailing")).toThrow();
   });
 });
 
@@ -162,5 +193,65 @@ describe("ownsAnyCard", () => {
     expect(ownsAnyCard(owned, ["swsh3-136", "base1-44"])).toBe(true);
     expect(ownsAnyCard(owned, ["base1-44"])).toBe(false);
     expect(ownsAnyCard(owned, [])).toBe(false);
+  });
+});
+
+describe("filterPokemon wishlist", () => {
+  it("keeps only wishlisted base Pokémon when filtering by wishlist", () => {
+    const wishlist = new Set(["pokemon:25"]);
+
+    expect(
+      filterPokemon([bulbasaur, pikachu], "", "wishlist", new Set(), wishlist).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual([25]);
+    expect(
+      filterPokemon([bulbasaur, pikachu], "", "wishlist", new Set([25])).map((entry) => entry.id),
+    ).toEqual([]);
+  });
+});
+
+describe("card and variant ownership", () => {
+  it("builds variant keys with a pipe and keeps the empty variant distinct from the base key", () => {
+    expect(variantKey("base1-4", "reverse")).toBe("base1-4|reverse");
+    expect(variantKey("base1-4", "")).toBe("base1-4|");
+    expect(variantIsOwned(new Set(["base1-4|"]), "base1-4", "")).toBe(true);
+    expect(variantIsOwned(new Set(["base1-4"]), "base1-4", "")).toBe(false);
+  });
+
+  it("treats a card as owned when the base key or any variant key is present", () => {
+    expect(cardIsOwned(new Set(), "base1-4")).toBe(false);
+    expect(cardIsOwned(new Set(["base1-4"]), "base1-4")).toBe(true);
+    expect(cardIsOwned(new Set(["base1-4|reverse"]), "base1-4")).toBe(true);
+    expect(cardIsOwned(new Set(["base1-40"]), "base1-4")).toBe(false);
+    expect(variantIsOwned(new Set(["base1-4|reverse"]), "base1-4", "reverse")).toBe(true);
+    expect(variantIsOwned(new Set(["base1-4|reverse"]), "base1-4", "holo")).toBe(false);
+  });
+
+  it("adds the base key when unowned and removes the card with all variants when owned", () => {
+    const empty = new Set<string>();
+    const added = toggleCardOwned(empty, "base1-4");
+    expect([...added]).toEqual(["base1-4"]);
+    expect(empty.size).toBe(0);
+
+    const withVariants = new Set(["base1-4", "base1-4|reverse", "base1-4|holo", "swsh3-136"]);
+    const removed = toggleCardOwned(withVariants, "base1-4");
+    expect([...removed]).toEqual(["swsh3-136"]);
+    expect(withVariants.has("base1-4|reverse")).toBe(true);
+  });
+
+  it("toggles only the exact variant key and never creates or removes the base key", () => {
+    const base = new Set(["swsh3-136"]);
+    const added = toggleVariantOwned(base, "swsh3-136", "reverse");
+    expect([...added]).toEqual(["swsh3-136", "swsh3-136|reverse"]);
+    expect([...base]).toEqual(["swsh3-136"]);
+
+    const removed = toggleVariantOwned(added, "swsh3-136", "reverse");
+    expect([...removed]).toEqual(["swsh3-136"]);
+    expect([...toggleVariantOwned(new Set(["swsh3-136|reverse"]), "swsh3-136", "reverse")]).toEqual(
+      [],
+    );
+    expect(toggleVariantOwned(new Set(), "swsh3-136", "").has("swsh3-136|")).toBe(true);
+    expect(toggleVariantOwned(new Set(), "swsh3-136", "").has("swsh3-136")).toBe(false);
   });
 });

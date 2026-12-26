@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, Circle, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { localizePokemonName } from "@/lib/pokemonNames";
 import { typeClass } from "@/lib/pokemonTypes";
@@ -8,6 +8,7 @@ import type { Pokemon } from "@/types/pokemon";
 interface Props {
   pokemon: Pokemon;
   isOwned: boolean;
+  isWishlisted?: boolean;
   typeTranslations?: Record<string, string>;
   onSelect: () => void;
   onToggleOwned: (id: number) => void;
@@ -16,6 +17,7 @@ interface Props {
 export function PokemonCard({
   pokemon,
   isOwned,
+  isWishlisted,
   typeTranslations,
   onSelect,
   onToggleOwned,
@@ -47,6 +49,12 @@ export function PokemonCard({
       <span className="pointer-events-none absolute top-2 left-2.5 z-0 text-[11px] tabular-nums text-muted-foreground">
         #{pokemon.id.toString().padStart(3, "0")}
       </span>
+      {isWishlisted && (
+        <Star
+          aria-label={t("wishlist")}
+          className="pointer-events-none absolute top-2 left-11 z-0 h-3.5 w-3.5 fill-amber-400 text-amber-400"
+        />
+      )}
 
       <button
         type="button"

@@ -36,7 +36,7 @@ export function parseOwnedIds(text: string): number[] {
 }
 
 export type ExportFormat = "json" | "csv";
-export type StatusFilter = "all" | "owned" | "missing";
+export type StatusFilter = "all" | "owned" | "missing" | "wishlist";
 
 export function serializeOwnedIds(ids: number[], format: ExportFormat): string {
   const sorted = [...ids].sort((a, b) => a - b);
@@ -182,6 +182,7 @@ export function filterPokemon(
   searchTerm: string,
   statusFilter: StatusFilter,
   ownedPokemon: Set<number>,
+  wishlist: Set<string> = new Set(),
 ): Pokemon[] {
   const trimmedSearch = searchTerm.trim().toLowerCase();
 
@@ -190,9 +191,11 @@ export function filterPokemon(
       trimmedSearch.length === 0 ||
       entry.name.toLowerCase().includes(trimmedSearch) ||
       entry.id.toString().includes(trimmedSearch);
-    // one comparison covers both directions: "owned" wants true, "missing" wants false
     const matchesStatus =
-      statusFilter === "all" || (statusFilter === "owned") === ownedPokemon.has(entry.id);
+      statusFilter === "all" ||
+      (statusFilter === "wishlist"
+        ? wishlist.has(`pokemon:${entry.id}`)
+        : (statusFilter === "owned") === ownedPokemon.has(entry.id));
     return matchesSearch && matchesStatus;
   });
 }

@@ -12,7 +12,7 @@ interface Props {
   onStatusChange: (value: StatusFilter) => void;
 }
 
-const STATUS_OPTIONS: readonly StatusFilter[] = ["all", "owned", "missing"];
+const STATUS_OPTIONS: readonly StatusFilter[] = ["all", "owned", "missing", "wishlist"];
 
 export function PokedexToolbar({ stat, statusFilter, onStatusChange }: Props) {
   const { t } = useTranslation();

@@ -27,11 +27,13 @@ export function outsideGeneration(
   activeGen: string,
   statusFilter: StatusFilter,
   ownedPokemon: Set<number>,
+  wishlist: Set<string> = new Set(),
 ): GenerationMatch[] {
   return matches
     .filter((match) => match.generationName !== activeGen)
     .filter((match) => {
       if (statusFilter === "all") return true;
+      if (statusFilter === "wishlist") return wishlist.has(`pokemon:${match.id}`);
       return (statusFilter === "owned") === ownedPokemon.has(match.id);
     })
     .sort((a, b) => a.id - b.id);

@@ -6,7 +6,8 @@
 
 <p align="center">
   Your Pokémon collection, TCG cards included. On Windows, Linux, macOS and Android.<br>
-  No account, no cloud, no ads: the collection stays on your device.
+  No account, no cloud, no ads: the collection stays on your device.<br>
+  Sync, sharing and a browser PWA are optional, through a server you host yourself.
 </p>
 
 <p align="center">
@@ -22,30 +23,39 @@ still missing, and how far along you are generation by generation. For each Pok�
 its Italian TCG printings, with variants and an indicative price.
 
 Pokémon data and sprites come from [PokeAPI](https://pokeapi.co), cards come from
-[TCGdex](https://tcgdex.dev). Browsing the Pokédex needs a connection; your collection works
-offline.
+[TCGdex](https://tcgdex.dev). After the first online session, generation lists, Pokémon names and
+types are saved on your device, so browsing works offline too; sprites, cards and details still
+need a connection. Your collection always works offline.
 
 ## What you can do
 
 - **Browse by generation** — from the first to the ninth, with progress and an `owned/total` count
   always in view.
-- **Search and filter** — by name or number, and switch between all, owned and missing.
-- **Mark what you own** — one click on a card, or from the detail view, to add or remove a Pokémon.
+- **Search and filter** — by name or number, and switch between all, owned, missing and wishlist.
+- **Keep multiple collections** — create, rename, delete and switch between collections; each one
+  has its own Pokémon, cards and wishlist.
+- **Mark what you own** — one click on a card, or from the detail view, to add or remove a Pokémon,
+  its shiny or a regional form (Alola, Galar, Hisui, Paldea).
 - **See the details** — types, base stats, and quick previous/next navigation.
 - **Collect the cards** — every Italian printing of a Pokémon, with set, rarity, variants you can
-  mark one by one, and an indicative price in euro.
+  mark one by one, card quantities, an optional wishlist and an indicative price in euro.
 - **Finish a generation** — one button marks every missing Pokémon; another downloads the missing
   list as numbered `.txt` or `.csv` with number and name, already in your interface language.
-- **Back up your data** — the **Data** panel exports everything (Pokémon and cards) as JSON or the
-  Pokémon alone as CSV, and imports a file back with preview and confirmation.
+- **Back up your data** — **Settings → Data & backup** exports everything (all collections) as JSON
+  or the active collection's Pokémon alone as CSV, and imports a file back with preview and
+  confirmation. Old JSON and CSV exports are imported too.
+- **Sync, share and use it in the browser** — connect the optional self-hosted server to sync
+  devices, share a collection read-only with chosen people, compare collections and install it as a
+  PWA.
 - **Switch language** — Italian and English, remembered after a restart.
 
 ## Cards
 
-Open a Pokémon and switch to the **Cards** tab: each row is a printing, with set, number, rarity and
-the available variants (normal, reverse, holo…). You can mark the card, and a single variant if you
-want: an owned variant counts as an owned card, and an owned card marks the Pokémon automatically.
-Removing the last printing makes the Pokémon missing again. Click a scan to open it at full size.
+Open a Pokémon and switch to the **Cards** tab: each row is a printing, with set, number, rarity,
+the available variants (normal, reverse, holo…), a quantity stepper and a wishlist star. You can
+mark the card itself or a single variant: an owned variant counts as an owned card, and an owned
+card marks all its Pokémon automatically. Removing the last printing of a Pokémon makes that
+Pokémon missing again. Click a scan to open it at full size.
 
 ![A Pokémon detail view with the cards tab, variants and indicative prices](docs/screenshots/cards.jpg)
 
@@ -55,14 +65,18 @@ FREAK.
 
 ## Your data
 
-- The collection is stored **only on your device**, in the app profile.
-- Nothing is sent to our servers or anyone else's: there are no accounts and no sync.
-- Saving a Pokémon or a card is immediate: every change is written locally.
-- To avoid losing the collection, open **Data**, export a backup and keep it. **Import** restores it
-  or moves it to another device: importing replaces the current collection, so the app shows what
-  the file contains and asks for confirmation first.
+- The collection is stored **only on your device**, in the app's local database (IndexedDB).
+- Nothing is sent to our servers or anyone else's: the app needs no account. A self-hosted server
+  is optional and only used if you connect the app to one.
+- Saving a Pokémon, a card or a wishlist entry is immediate: every change is written locally.
+- To avoid losing the collection, open **Settings → Data & backup**, export a backup and keep it.
+  **Import** restores it or moves it to another device: importing replaces all local data, so the
+  app shows what the file contains, asks for confirmation and saves a backup of the current data
+  first.
+- Self-hosting the optional server (sync, read-only sharing, comparison and the browser PWA):
+  see the [self-hosting guide](docs/self-hosting/README.md).
 
-![The Data panel with the full JSON backup, the CSV list and an import preview](docs/screenshots/data.jpg)
+![The Data & backup section with the full JSON backup, the CSV list and import](docs/screenshots/data.jpg)
 
 ## Download and install
 

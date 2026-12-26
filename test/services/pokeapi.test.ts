@@ -1,8 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DATABASE_NAME } from "@/lib/collectionDb";
+import {
+  mergeCachedSpeciesNames,
+  readCachedTypes,
+  writeCachedGenerations,
+  writeCachedSpeciesIndex,
+  writeCachedTypes,
+} from "@/lib/offlineCache";
 import {
   fetchAllGenerationsWithRegions,
   fetchPokemonByGeneration,
   fetchPokemonDetail,
+  fetchSpeciesIndex,
   fetchTypeTranslations,
 } from "@/services/pokeapi";
 
@@ -30,6 +40,21 @@ async function withFetch<T>(
     vi.unstubAllGlobals();
   }
 }
+
+async function resetDatabase() {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DATABASE_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error("delete failed"));
+    request.onblocked = () => reject(new Error("delete blocked"));
+  });
+}
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+  await resetDatabase();
+});
 
 const GENERATIONS = {
   results: [
@@ -292,11 +317,168 @@ describe("fetchTypeTranslations", () => {
     );
 
     expect(result).toEqual({ grass: "Erba", fire: "Fuoco" });
+    expect(await readCachedTypes("it")).toBeUndefined();
+  });
+
+  it("caches translations and PokǸmon types when every type succeeds", async () => {
+    await withFetch(
+      [
+        [
+          "/type?limit=20",
+          ok({ results: [{ name: "grass", url: "https://pokeapi.co/api/v2/type/12" }] }),
+        ],
+        [
+          "/type/12",
+          ok({
+            names: [{ language: { name: "it" }, name: "Tipo Erba" }],
+            pokemon: [{ slot: 1, pokemon: { name: "bulbasaur", url: "/pokemon/1" } }],
+          }),
+        ],
+      ],
+      () => fetchTypeTranslations("it"),
+    );
+
+    expect(await readCachedTypes("it")).toEqual({
+      translations: { grass: "Erba" },
+      pokemonTypes: { 1: ["grass"] },
+    });
   });
 
   it("fails when the type list fails", async () => {
     await expect(
       withFetch([["/type?limit=20", notFound()]], () => fetchTypeTranslations("it")),
     ).rejects.toThrow(/types/);
+  });
+});
+
+describe("fetchPokemonDetail shiny and forms", () => {
+  const DECIDUEYE = {
+    ...BULBASAUR,
+    id: 724,
+    name: "decidueye",
+    sprites: {
+      front_default: "front-724.png",
+      front_shiny: "front-shiny-724.png",
+      other: {
+        "official-artwork": {
+          front_default: "art-724.png",
+          front_shiny: "shiny-art-724.png",
+        },
+      },
+    },
+  };
+
+  it("reads shiny artwork and regional forms from the species response without extra requests", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      urls.push(url);
+      if (url.includes("/pokemon-species/724")) {
+        return ok({
+          names: [
+            { language: { name: "it" }, name: "Decidueye" },
+            { language: { name: "en" }, name: "Decidueye" },
+          ],
+          varieties: [
+            { is_default: true, pokemon: { name: "decidueye", url: "" } },
+            { is_default: false, pokemon: { name: "decidueye-hisui", url: "" } },
+            { is_default: false, pokemon: { name: "decidueye-mega", url: "" } },
+          ],
+        }) as unknown as Response;
+      }
+      if (url.includes("/pokemon/724")) return ok(DECIDUEYE) as unknown as Response;
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    try {
+      const result = await fetchPokemonDetail(724, "it");
+
+      expect(result.shinySprite).toBe("shiny-art-724.png");
+      expect(result.forms).toEqual([
+        { form: "hisui", region: "hisui", breed: "", key: "decidueye_hisui" },
+      ]);
+      expect(urls).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("falls back to sprites.front_shiny when official artwork has no shiny", async () => {
+    const result = await withFetch(
+      [
+        [
+          "/pokemon/1",
+          ok({
+            ...BULBASAUR,
+            sprites: {
+              front_default: "front-1.png",
+              front_shiny: "front-shiny-1.png",
+              other: { "official-artwork": { front_default: "art-1.png" } },
+            },
+          }),
+        ],
+        ["/pokemon-species/1", notFound()],
+      ],
+      () => fetchPokemonDetail(1, "it"),
+    );
+
+    expect(result.shinySprite).toBe("front-shiny-1.png");
+    expect(result.forms).toBeUndefined();
+  });
+
+  it("omits the shiny sprite when the API has neither artwork nor fallback", async () => {
+    const result = await withFetch(
+      [
+        ["/pokemon/1", ok(BULBASAUR)],
+        ["/pokemon-species/1", notFound()],
+      ],
+      () => fetchPokemonDetail(1, "it"),
+    );
+
+    expect("shinySprite" in result).toBe(false);
+    expect("forms" in result).toBe(false);
+  });
+});
+
+describe("offline fallbacks", () => {
+  it("builds a generation from cached names, types and generation lists when offline", async () => {
+    await writeCachedGenerations([
+      { id: 1, name: "generation-i", region: "kanto", speciesIds: [1, 772] },
+    ]);
+    await mergeCachedSpeciesNames({ 1: "Bulbasaur", 772: "Type-null" });
+    await writeCachedTypes("it", {
+      translations: { normal: "Normale" },
+      pokemonTypes: { 1: ["grass"], 772: ["normal"] },
+    });
+
+    const result = await withFetch([["/generation/generation-i", "network-error"]], () =>
+      fetchPokemonByGeneration("generation-i", "it"),
+    );
+
+    expect(result.map((pokemon) => [pokemon.id, pokemon.name, pokemon.types])).toEqual([
+      [1, "Bulbasaur", ["grass"]],
+      [772, "Tipo Zero", ["normal"]],
+    ]);
+  });
+
+  it("falls back to cached generations, species and type translations when offline", async () => {
+    const generations = [{ id: 1, name: "generation-i", region: "kanto", speciesIds: [1] }];
+    const species = [{ id: 1, name: "Bulbasaur" }];
+    await writeCachedGenerations(generations);
+    await writeCachedSpeciesIndex(species);
+    await writeCachedTypes("it", {
+      translations: { grass: "Erba" },
+      pokemonTypes: { 1: ["grass"] },
+    });
+
+    expect(
+      await withFetch([["/generation?limit=20", "network-error"]], fetchAllGenerationsWithRegions),
+    ).toEqual(generations);
+    expect(
+      await withFetch([["/pokemon-species?limit=2000", "network-error"]], fetchSpeciesIndex),
+    ).toEqual(species);
+    expect(
+      await withFetch([["/type?limit=20", "network-error"]], () => fetchTypeTranslations("it")),
+    ).toEqual({ grass: "Erba" });
   });
 });

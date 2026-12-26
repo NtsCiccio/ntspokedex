@@ -1,9 +1,21 @@
-import { Check, Circle, ImageOff, LoaderCircle, SearchX, TriangleAlert, X } from "lucide-react";
+import {
+  Check,
+  Circle,
+  ImageOff,
+  LoaderCircle,
+  Minus,
+  Plus,
+  SearchX,
+  Star,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cardIsOwned, variantIsOwned } from "@/lib/collection";
+import { cardIsOwned, variantIsOwned, variantKey } from "@/lib/collection";
+import { cardWishlistKey, type WishlistKind } from "@/lib/collectionModel";
 import {
   CARD_VARIANT_KEYS,
   cardImageUrl,
@@ -23,6 +35,49 @@ interface Props {
   ownedCards: Set<string>;
   onToggleCard: (cardId: string) => void;
   onToggleVariant: (cardId: string, variant: string) => void;
+  cardQuantities?: Record<string, number>;
+  onSetQuantity?: (cardId: string, variant: string, quantity: number) => void;
+  wishlist?: Set<string>;
+  onToggleWishlist?: (kind: WishlistKind, itemKey: string, present: boolean) => void;
+}
+
+function QuantityStepper({
+  name,
+  quantity,
+  onDecrease,
+  onIncrease,
+}: {
+  name: string;
+  quantity: number;
+  onDecrease: () => void;
+  onIncrease: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-md border bg-background px-0.5">
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        aria-label={t("card_quantity_decrease", { name })}
+        onClick={onDecrease}
+        className="h-6 w-6 max-sm:h-10 max-sm:w-10"
+      >
+        <Minus className="h-3 w-3" />
+      </Button>
+      <span className="min-w-4 text-center text-[11px] tabular-nums">{quantity}</span>
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        aria-label={t("card_quantity_increase", { name })}
+        onClick={onIncrease}
+        className="h-6 w-6 max-sm:h-10 max-sm:w-10"
+      >
+        <Plus className="h-3 w-3" />
+      </Button>
+    </span>
+  );
 }
 
 function CardThumbnail({ card, onOpen }: { card: TcgCardDetail; onOpen: () => void }) {
@@ -91,6 +146,10 @@ export function PokemonCards({
   ownedCards,
   onToggleCard,
   onToggleVariant,
+  cardQuantities,
+  onSetQuantity,
+  wishlist,
+  onToggleWishlist,
 }: Props) {
   const { t, i18n } = useTranslation();
   const [zoomed, setZoomed] = useState<TcgCardDetail | null>(null);
@@ -134,6 +193,14 @@ export function PokemonCards({
       <ul className="divide-y">
         {cards.map((card) => {
           const owned = cardIsOwned(ownedCards, card.id);
+          const baseQuantity = cardQuantities?.[card.id] ?? 0;
+          const wishlistKey = cardWishlistKey({
+            cardId: card.id,
+            variant: "",
+            language: "",
+            condition: "",
+          });
+          const wishlisted = wishlist?.has(wishlistKey) ?? false;
           return (
             <li key={card.id} className="flex gap-3 p-3">
               <CardThumbnail card={card} onOpen={() => setZoomed(card)} />
@@ -152,32 +219,70 @@ export function PokemonCards({
                   <legend className="sr-only">{t("cards_variants")}</legend>
                   {cardVariants(card.variants).map((variant) => {
                     const variantOwned = variantIsOwned(ownedCards, card.id, variant);
+                    const variantLabel = t(CARD_VARIANT_KEYS[variant]);
+                    const quantity =
+                      cardQuantities?.[variantKey(card.id, variant)] ?? (variantOwned ? 1 : 0);
                     return (
-                      <Button
-                        key={variant}
-                        size="sm"
-                        variant={variantOwned ? "default" : "outline"}
-                        aria-pressed={variantOwned}
-                        onClick={() => onToggleVariant(card.id, variant)}
-                        className="h-7 px-2 text-[11px]"
-                      >
-                        {t(CARD_VARIANT_KEYS[variant])}
-                      </Button>
+                      <span key={variant} className="inline-flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant={variantOwned ? "default" : "outline"}
+                          aria-pressed={variantOwned}
+                          onClick={() => onToggleVariant(card.id, variant)}
+                          className="h-7 px-2 text-[11px] max-sm:h-10"
+                        >
+                          {variantLabel}
+                        </Button>
+                        {variantOwned && onSetQuantity && (
+                          <QuantityStepper
+                            name={`${card.name} ${variantLabel}`}
+                            quantity={quantity}
+                            onDecrease={() =>
+                              onSetQuantity(card.id, variant, Math.max(0, quantity - 1))
+                            }
+                            onIncrease={() => onSetQuantity(card.id, variant, quantity + 1)}
+                          />
+                        )}
+                      </span>
                     );
                   })}
                 </fieldset>
               </div>
 
-              <Button
-                size="icon-sm"
-                variant={owned ? "default" : "outline"}
-                aria-label={t("card_owned")}
-                aria-pressed={owned}
-                onClick={() => onToggleCard(card.id)}
-                className="shrink-0 self-start"
-              >
-                {owned ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-              </Button>
+              <div className="flex shrink-0 flex-col items-center gap-1 self-start">
+                {onToggleWishlist && (
+                  <Button
+                    size="icon-sm"
+                    variant={wishlisted ? "default" : "outline"}
+                    aria-label={t(wishlisted ? "wishlist_remove_item" : "wishlist_add_item", {
+                      name: card.name,
+                    })}
+                    aria-pressed={wishlisted}
+                    className="max-sm:h-10 max-sm:w-10"
+                    onClick={() => onToggleWishlist("card", wishlistKey, !wishlisted)}
+                  >
+                    <Star className={wishlisted ? "h-4 w-4 fill-current" : "h-4 w-4"} />
+                  </Button>
+                )}
+                <Button
+                  size="icon-sm"
+                  variant={owned ? "default" : "outline"}
+                  aria-label={t("card_owned")}
+                  aria-pressed={owned}
+                  className="max-sm:h-10 max-sm:w-10"
+                  onClick={() => onToggleCard(card.id)}
+                >
+                  {owned ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+                </Button>
+                {onSetQuantity && owned && (
+                  <QuantityStepper
+                    name={card.name}
+                    quantity={baseQuantity}
+                    onDecrease={() => onSetQuantity(card.id, "", Math.max(0, baseQuantity - 1))}
+                    onIncrease={() => onSetQuantity(card.id, "", baseQuantity + 1)}
+                  />
+                )}
+              </div>
             </li>
           );
         })}

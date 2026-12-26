@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com https://assets.tcgdex.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://pokeapi.co https://api.github.com https://api.tcgdex.net; object-src 'none'; base-uri 'self'; form-action 'none'"
+      "csp": "default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com https://assets.tcgdex.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://pokeapi.co https://api.github.com https://api.tcgdex.net https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'none'"
     }
   },
   "bundle": {

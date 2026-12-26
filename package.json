@@ -44,6 +44,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "fake-indexeddb": "^6.2.9",
     "i18next-cli": "^1.97.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",

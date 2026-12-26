@@ -1,4 +1,4 @@
-import { Check, Database, RotateCw } from "lucide-react";
+import { Check, RotateCw, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -15,8 +15,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { GenerationStat } from "@/hooks/useGenerationStats";
+import type { Collection } from "@/lib/collectionModel";
 import { romanNumeral } from "@/lib/pokemonTypes";
 import { capitalize } from "@/lib/utils";
+import { CollectionSwitcher } from "./CollectionSwitcher";
 
 interface Props {
   stats: GenerationStat[];
@@ -25,7 +27,14 @@ interface Props {
   onRetry: () => void;
   activeGen: string;
   onGenChange: (value: string) => void;
-  onOpenData: () => void;
+  onOpenSettings: () => void;
+  collections: Collection[];
+  activeCollectionId: string | null;
+  onCollectionSelect: (collectionId: string) => void;
+  onCollectionCreate: (name: string) => void | Promise<void>;
+  onCollectionRename: (collectionId: string, name: string) => void | Promise<void>;
+  onCollectionDelete: (collectionId: string) => void | Promise<void>;
+  onShareCollection: () => void;
 }
 
 function regionLabel(stat: GenerationStat): string {
@@ -43,13 +52,25 @@ export function Sidebar({
   onRetry,
   activeGen,
   onGenChange,
-  onOpenData,
+  onOpenSettings,
+  collections,
+  activeCollectionId,
+  onCollectionSelect,
+  onCollectionCreate,
+  onCollectionRename,
+  onCollectionDelete,
+  onShareCollection,
 }: Props) {
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
 
   const selectGeneration = (name: string) => {
     onGenChange(name);
+    setOpenMobile(false);
+  };
+
+  const selectCollection = (collectionId: string) => {
+    onCollectionSelect(collectionId);
     setOpenMobile(false);
   };
 
@@ -60,18 +81,29 @@ export function Sidebar({
   return (
     <SidebarRoot collapsible="icon">
       <SidebarContent className="pt-[calc(0.75rem_+_env(safe-area-inset-top))]">
-        <div className="mx-2 mb-3 border-b border-black/20 px-2 pb-3 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
-            <span>{t("collection")}</span>
-            <span className="tabular-nums text-sidebar-foreground">
-              {owned}/{total} · {Math.round(progress)}%
-            </span>
+        <div className="group-data-[collapsible=icon]:hidden">
+          <div className="mx-2 mb-3 border-b border-black/20 px-2 pb-3">
+            <CollectionSwitcher
+              collections={collections}
+              activeCollectionId={activeCollectionId}
+              onSelect={selectCollection}
+              onCreate={onCollectionCreate}
+              onRename={onCollectionRename}
+              onDelete={onCollectionDelete}
+              onShare={onShareCollection}
+            />
+            <div className="flex items-baseline justify-between text-[11px] text-sidebar-foreground/80">
+              <span>{t("collection")}</span>
+              <span className="tabular-nums text-sidebar-foreground">
+                {owned}/{total} · {Math.round(progress)}%
+              </span>
+            </div>
+            <Progress
+              value={progress}
+              aria-label={t("collection")}
+              className="mt-1.5 h-1 [&_[data-slot=progress-indicator]]:bg-sidebar-foreground [&_[data-slot=progress-track]]:bg-sidebar-foreground/20"
+            />
           </div>
-          <Progress
-            value={progress}
-            aria-label={t("collection")}
-            className="mt-1.5 h-1 [&_[data-slot=progress-indicator]]:bg-sidebar-foreground [&_[data-slot=progress-track]]:bg-sidebar-foreground/20"
-          />
         </div>
         <SidebarGroup>
           <SidebarGroupLabel>{t("generation")}</SidebarGroupLabel>
@@ -140,12 +172,12 @@ export function Sidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={onOpenData}
-              tooltip={t("data_title")}
+              onClick={onOpenSettings}
+              tooltip={t("settings_title")}
               className="max-sm:h-10"
             >
-              <Database className="h-4 w-4" />
-              <span>{t("data_title")}</span>
+              <Settings className="h-4 w-4" />
+              <span>{t("settings_title")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

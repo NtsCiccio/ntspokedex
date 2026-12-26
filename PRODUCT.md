@@ -4,18 +4,22 @@
 
 ## Platform
 
-desktop + android (Tauri 2)
+desktop + android (Tauri 2), plus an installable PWA served by the optional self-hosted server
 
 ## Users
 
 Primary user: a collector (the maintainer included) who wants to track their Pokémon collection
-while playing. The app is open source and publicly downloadable: anyone can use it, without an
+while playing. The app is open source and publicly downloadable: anyone can use it without an
 account.
+
+A single user or a small group (club, family, friends) can optionally run their own self-hosted
+server for multi-device sync, read-only sharing and collection comparison.
 
 Contexts of use:
 
 - Desktop (Windows, Linux, macOS): gaming or inventory session, quick lookups.
 - Android (phone): checking on the go while playing, without opening the PC.
+- Browser (PWA): same collection from any device where the self-hosted server is reachable.
 
 Out of scope: people looking for a social network, online trading or an encyclopedic Pokédex with
 every game mechanic.
@@ -24,22 +28,32 @@ every game mechanic.
 
 NTS Pokédex is a fast personal tracker for knowing which Pokémon are owned and which are missing,
 organised by generation. Success means marking or checking the state of the collection in a few
-seconds, with no accounts and no proprietary services. It differs from a generic Pokémon site
-because personal progress is the centre of the app and the data stays local, under the user's
-control.
+seconds, with no mandatory account and no proprietary services. It differs from a generic Pokémon
+site because personal progress is the centre of the app, the data stays local by default, and any
+server is optional and self-hosted.
 
 ## Positioning
 
 A lightweight, local-first, open source Pokédex focused on tracking a collection rather than just
-looking things up.
+looking things up, with an optional self-hosted server for sync, sharing and comparison.
 
 ## Operating Context
 
-- Tauri 2 app with a React/Vite UI; the same code for desktop and Android.
-- Pokémon data and sprites from PokeAPI, TCG cards and prices from TCGdex, at runtime: browsing needs
-  network, viewing the collection does not.
-- Collection stored on the device (`localStorage`, keys `ownedPokemon` and `ownedCards`).
-- Backup and manual transfer through JSON and CSV export/import.
+- Tauri 2 app with a React/Vite UI for desktop and Android; the same code builds the PWA served by
+  the optional self-hosted server.
+- Pokémon data and sprites from PokeAPI, TCG cards and prices from TCGdex, at runtime. Names, types
+  and generation lists are cached in IndexedDB for offline browsing; sprites and cards need network.
+- Local collection in IndexedDB: multiple collections, Pokémon entries (dex id, regional form,
+  shiny; owned/missing only), card entries (card id, variant, language, condition, quantity, dex
+  ids), wishlist, per-device settings, sync queue and offline cache. Legacy `localStorage` keys
+  (`ownedPokemon`, `ownedCards`, `ownedCardDex`) stay intact for migration and are never deleted by
+  the app.
+- Backup and manual transfer through versioned JSON export (all collections) and CSV/legacy JSON
+  import. Import replaces all local data after preview and confirmation, with an automatic JSON
+  backup of the current data first.
+- Optional self-hosted server (Node 24, Hono, Better Auth, Drizzle, SQLite in Docker, HTTPS behind
+  any reverse proxy): invite-only accounts by default, sync, read-only per-collection sharing,
+  comparison and PWA. No hosted service and no proxy/VPN/domain dependency.
 - UI in Italian and English (i18next, source language: Italian).
 
 ## Capabilities and Constraints
@@ -47,25 +61,65 @@ looking things up.
 Current features:
 
 - Browsing by generation, with a progress bar and an `owned/total` count.
-- Searching by name or number and filtering all / owned / missing, inside the active generation.
+- Multiple collections: create, rename, delete (with confirmation) and switcher; active collection
+  persisted.
+- Searching by name or number and filtering all / owned / missing / wishlist, inside the active
+  generation.
 - Searching outside the active generation too: results in other generations are proposed with their
   generation, and one click takes you there.
+- Marking or removing a Pokémon from the collection (card or detail view), with shiny and regional
+  forms as separate owned/missing entries. Shiny and forms do not increase base-generation progress.
+- Regional forms in the detail view only (Alola, Galar, Hisui, Paldea; totem, cap and zen forms
+  excluded), with localized names and shiny artwork with fallback.
+- TCG cards with variants, card quantities, wishlist and rule 12 ownership: an owned card marks all
+  its Pokémon; removing the last card unmarks them; removing a Pokémon removes its cards and
+  cascades to other Pokémon of those cards.
+- Wishlist per Pokémon and per card, with a filter and an indicator in the grid.
 - Undoing the last bulk action ("Complete the set", import) from a toast.
-- Marking or removing a Pokémon from the collection (card or detail view).
 - Detail view with types, base stats and previous/next navigation, in a large modal.
 - Card scans open at full size: the lightbox loads the 600px image from TCGdex, not the thumbnail.
-- Downloading the missing Pokémon of a generation as `.txt`, with localised names.
+- Downloading the missing Pokémon of a generation as `.txt` or `.csv`, with localised names.
 - "Complete the set": marks every missing Pokémon of the active generation as owned, after
   confirmation.
-- Collection export/import as JSON and CSV, with a folder picker.
+- Settings with Server & account (login, sessions, logout), Sync (status, epoch, manual sync),
+  Administration for admins (users, invites, settings, backups), Data & backup (v2 JSON export,
+  CSV Pokémon list, v2/legacy JSON/CSV import), Language and Info, plus sharing/comparison from
+  the collection switcher.
+- Offline local features after the first online session, using cached species names, types and
+  generation lists (no per-Pokémon name/type requests). IndexedDB write failures are surfaced to
+  the user.
 - New release notice: a button in the header that opens the GitHub Releases page.
 - Distributed builds: Windows portable, Linux AppImage, macOS universal app, signed Android APK.
 
+With the optional self-hosted server (final scope):
+
+- Invite-only username + password accounts (email optional; synthetic internal email when absent),
+  optional OIDC sign-in on PWA, desktop and Android, session list and revocation, admin and member
+  roles.
+- Multi-device sync with offline queue, idempotent mutations, pagination, server epoch and full
+  resync after restore without losing queued local changes.
+- Read-only per-collection sharing with chosen users, revocable and off by default, and collection
+  comparison ("what am I missing that you have, what do you have double").
+- Installable PWA served by the server; no push notifications.
+
 Constraints:
 
-- No accounts, no backend.
-- Local persistence in `localStorage`: deleting the app profile deletes the collection.
-- PokeAPI and TCGdex as runtime sources: no offline cache of the data.
+- Local-first: no account and no backend are required to use the app. The server is optional and
+  self-hosted; the project operates no public hosted instance.
+- Local persistence in IndexedDB: deleting the app profile deletes the local collection; export is
+  the backup. Legacy `localStorage` keys stay untouched.
+- Server requires HTTPS with a publicly trusted certificate; apps reject `http://` (except
+  `localhost` development), invalid certificates and incompatible servers. No cleartext Android
+  traffic.
+- Server container speaks HTTP only to a reverse proxy, bound to `127.0.0.1` by default. No specific
+  reverse proxy, VPN, DNS provider or domain is required or assumed.
+- Server stores no sprites or card images; only SQLite on a volume. Backups use SQLite backup API
+  or `VACUUM INTO`, never a copy of the open file.
+- No end-to-end encryption: the server admin can read the server database (documented and shown at
+  login).
+- PokeAPI and TCGdex are runtime sources; offline cache covers names, types and generation lists
+  only, not sprites, card images or detail data.
+- No GitHub Pages web version: the PWA is served only by the self-hosted server.
 - Unsigned binaries (Windows, macOS): SmartScreen and Gatekeeper warn.
 - Android has no auto-update: the APK is reinstalled by hand.
 - Dark UI only, no theme switcher.
@@ -73,7 +127,8 @@ Constraints:
 ## Brand Commitments
 
 - Product name: "NTS Pokédex" / `ntspokedex` (technical name).
-- Open source, public repository, code under GPL-3.0-or-later.
+- Open source, public repository, code under GPL-3.0-or-later; server code in the same repository
+  under the same license.
 - No brand assets, tone or visual constraints beyond the above.
 
 ## Evidence on Hand
@@ -85,7 +140,8 @@ Constraints:
 
 ## Product Principles
 
-1. **Local first**: the collection belongs to the user and stays under their control.
+1. **Local first**: the collection belongs to the user and stays under their control; any server is
+   optional and self-hosted.
 2. **Fast tracking**: marking and checking must cost the fewest possible clicks.
 3. **Readable progress**: the state per generation must be clear at a glance.
 4. **Reliable and portable**: export/import avoids lock-in and keeps data recoverable.
@@ -102,29 +158,34 @@ Constraints:
 
 Decisions taken and why. Change one, update this table in the same commit.
 
-| #   | Decision                                                                                   | Why                                                                                               | Accepted consequence                                                                                                                                    |
-| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Tauri 2 instead of Electron or a website                                                   | small binaries, low memory, one codebase for desktop and Android                                  | smaller plugin ecosystem; some APIs have to be added as plugins                                                                                         |
-| 2   | `localStorage` instead of files or a database                                              | zero backend, zero migrations, trivially automatic saving                                         | data lost when the app profile is deleted; the export is the backup                                                                                     |
-| 3   | PokeAPI at runtime, no bundled dataset                                                     | data always current and a light app                                                               | network needed to browse; no offline use of the data                                                                                                    |
-| 4   | Dark UI only                                                                               | one palette to maintain, contrast already verified                                                | no light theme for those who prefer it                                                                                                                  |
-| 5   | shadcn/ui components instead of ad-hoc widgets                                             | visual consistency, accessibility already handled                                                 | no one-off CSS for new controls                                                                                                                         |
-| 6   | i18next with Italian as the source language                                                | new strings are born in Italian, English follows                                                  | every visible string goes through `t()`                                                                                                                 |
-| 7   | JSON and CSV as exchange formats                                                           | one machine-readable, one opens in a spreadsheet                                                  | two parsers to maintain, both tested                                                                                                                    |
-| 8   | Destructive actions ask for confirmation (import, complete the set)                        | they avoid overwriting the collection with a wrong click                                          | one extra click in bulk actions                                                                                                                         |
-| 9   | Tag-driven releases with GitHub Actions                                                    | one release per `vX.Y.Z` tag, artifacts always identical                                          | the tag must match the version (CI verifies it)                                                                                                         |
-| 10  | No auto-update: notice + GitHub link                                                       | the Windows portable cannot update itself and Android requires a manual install                   | the user downloads by hand; no signing key for updates to guard                                                                                         |
-| 11  | Windows portable `.exe` instead of an installer                                            | starts without installation, no UAC                                                               | SmartScreen warns; no auto-update and no system integration                                                                                             |
-| 12  | Android `aarch64` only                                                                     | much shorter CI builds, modern phones are arm64                                                   | no APK for arm32/x86 devices                                                                                                                            |
-| 13  | Version in 4 files, aligned by hand                                                        | a single number verified by CI                                                                    | bump to remember in `package.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`                                                                       |
-| 14  | TCG cards from TCGdex, free and keyless                                                    | Italian printings and variants with no backend and no keys                                        | coverage limited to the sets on TCGdex; prices come from Cardmarket                                                                                     |
-| 15  | Ownership on two levels: card and variant                                                  | you can say "I have the card" without choosing a variant                                          | two lists (`ownedPokemon`, `ownedCards`); an owned variant implies the card                                                                             |
-| 16  | Indicative prices in EUR, no external links                                                | the app promises no valuations and takes no market responsibility                                 | the user checks elsewhere; switching currency is only a preference to add                                                                               |
-| 17  | Detail in a large modal, full screen on phones                                             | the same content must stay readable on desktop and below the mobile safe area                     | on desktop the grid is no longer visible next to the modal                                                                                              |
-| 18  | An owned card implies the Pokémon; removing the last card (or the Pokémon) clears the flag | marking printings must not require marking the Pokémon as well                                    | removing the last printing makes the Pokémon missing even if it was marked by hand; removing the Pokémon removes its printings (local card → dex index) |
-| 19  | A single **Data** panel for export and import, with labels and counts                      | backup and restore are the same mental operation; the dropdown did not explain what the file held | one extra click to export; the panel is the only place to know                                                                                          |
-| 20  | Import is "replace" only, with preview and confirmation inside the panel                   | the preview avoids overwriting the collection with a wrong click                                  | no "merge": merging two collections by hand stays manual                                                                                                |
-| 21  | Missing Pokémon downloadable as numbered TXT or CSV with number + name                     | TXT is read at a glance, CSV opens in Excel and sorts                                             | two formats to maintain, same content                                                                                                                   |
+| #   | Decision                                                                                                                                                         | Why                                                                                                                    | Accepted consequence                                                                                                                                                            |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Tauri 2 instead of Electron or a website                                                                                                                         | small binaries, low memory, one codebase for desktop and Android                                                       | smaller plugin ecosystem; some APIs have to be added as plugins                                                                                                                 |
+| 2   | IndexedDB for local data (collections, entries, sync queue, offline cache); legacy `localStorage` keys kept                                                      | multiple collections, card quantities and sync need a versioned local database; local-first still works with no server | deleting the app profile still deletes local data, export is the backup; schema migrations to maintain; old keys stay untouched for migration/fallback                          |
+| 3   | PokeAPI at runtime, no bundled dataset, with an IndexedDB offline cache for names, types and generations                                                         | data always current and a light app                                                                                    | network needed for detail, cards and uncached data; offline grid works after the first online session                                                                           |
+| 4   | Dark UI only                                                                                                                                                     | one palette to maintain, contrast already verified                                                                     | no light theme for those who prefer it                                                                                                                                          |
+| 5   | shadcn/ui components instead of ad-hoc widgets                                                                                                                   | visual consistency, accessibility already handled                                                                      | no one-off CSS for new controls                                                                                                                                                 |
+| 6   | i18next with Italian as the source language                                                                                                                      | new strings are born in Italian, English follows                                                                       | every visible string goes through `t()`                                                                                                                                         |
+| 7   | Versioned JSON and CSV as exchange formats                                                                                                                       | one machine-readable backup of everything, one opens in a spreadsheet                                                  | v2/legacy parsers and import conversion to maintain, all tested                                                                                                                 |
+| 8   | Destructive actions ask for confirmation (import, complete the set, delete collection)                                                                           | they avoid overwriting the collection with a wrong click                                                               | one extra click in bulk actions                                                                                                                                                 |
+| 9   | Tag-driven releases with GitHub Actions                                                                                                                          | one release per `vX.Y.Z` tag, artifacts always identical                                                               | the tag must match the version (CI verifies it)                                                                                                                                 |
+| 10  | No auto-update: notice + GitHub link                                                                                                                             | the Windows portable cannot update itself and Android requires a manual install                                        | the user downloads by hand; no signing key for updates to guard                                                                                                                 |
+| 11  | Windows portable `.exe` instead of an installer                                                                                                                  | starts without installation, no UAC                                                                                    | SmartScreen warns; no auto-update and no system integration                                                                                                                     |
+| 12  | Android `aarch64` only                                                                                                                                           | much shorter CI builds, modern phones are arm64                                                                        | no APK for arm32/x86 devices                                                                                                                                                    |
+| 13  | Version in 4 files, aligned by hand                                                                                                                              | a single number verified by CI                                                                                         | bump to remember in `package.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`                                                                                               |
+| 14  | TCG cards from TCGdex, free and keyless                                                                                                                          | Italian printings and variants with no backend and no keys                                                             | coverage limited to the sets on TCGdex; prices come from Cardmarket                                                                                                             |
+| 15  | Ownership on two levels: card and variant, with quantities on cards only                                                                                         | you can say "I have the card" without choosing a variant, and track copies                                             | card identities include variant, language and condition; an owned variant implies the card; Pokémon, shiny and forms have no quantity                                           |
+| 16  | Indicative prices in EUR, no external links                                                                                                                      | the app promises no valuations and takes no market responsibility                                                      | the user checks elsewhere; switching currency is only a preference to add                                                                                                       |
+| 17  | Detail in a large modal, full screen on phones                                                                                                                   | the same content must stay readable on desktop and below the mobile safe area                                          | on desktop the grid is no longer visible next to the modal                                                                                                                      |
+| 18  | Rule 12: an owned card marks all its Pokémon; removing the last card unmarks them; removing a Pokémon removes its cards and other Pokémon of those cards cascade | marking printings must not require marking the Pokémon as well                                                         | removing a Pokémon can unmark other Pokémon of its cards; shiny and regional forms stay separate and do not touch cards or base ownership                                       |
+| 19  | A single **Data & backup** section in Settings, with labels and counts                                                                                           | backup and restore are the same mental operation; export/import belongs with preferences                               | one extra click to export; the section is the only place to know counts                                                                                                         |
+| 20  | Import is "replace" only, with preview, confirmation and automatic JSON backup first                                                                             | the preview avoids overwriting the collection with a wrong click; the backup avoids data loss                          | no "merge": merging two collections by hand stays manual; backup download failure/cancel aborts the import                                                                      |
+| 21  | Missing Pokémon downloadable as numbered TXT or CSV with number + name                                                                                           | TXT is read at a glance, CSV opens in Excel and sorts                                                                  | two formats to maintain, same content                                                                                                                                           |
+| 22  | Optional self-hosted server, never a project-hosted service                                                                                                      | friends/family/club can sync and share without giving up ownership of their data                                       | users who want sync run a container and HTTPS reverse proxy; guide covers Caddy + Tailscale and alternatives                                                                    |
+| 23  | Username + password auth with optional email, optional OIDC sign-in, invite-only by default, admin/member roles                                                  | small groups do not need a mail provider; username is enough to log in                                                 | synthetic internal email when none is given; SMTP password reset not implemented (CLI recovery); OIDC accounts use an invite or open registration; admin can read the server DB |
+| 24  | Read-only per-collection sharing and comparison, off by default                                                                                                  | sharing must be revocable and limited to chosen people; comparison answers "what am I missing"                         | no public links or editing of shared collections; comparison sums quantities across language and condition, "double" means total >= 2                                           |
+| 25  | PWA served by the self-hosted server; no GitHub Pages version                                                                                                    | one origin, cookie session and offline shell; no second deployment target                                              | no browser version without a server; no push notifications                                                                                                                      |
+| 26  | No end-to-end encryption; server admin can read the server database                                                                                              | small self-hosted group with an invited admin and simple recovery                                                      | documented and shown at login; secrets stay in environment, never in DB or backups                                                                                              |
 
 ## Roadmap
 
@@ -132,23 +193,25 @@ Ordered by value against cost. Not a commitment: a list to pick from.
 
 **Next (high value, low cost)**
 
-1. **Multiple collections** (one per game or per person) with a name and a switcher.
-2. **File storage** alongside `localStorage`, so deleting the profile does not destroy the
-   collection.
-3. **Web version** published on GitHub Pages: usable from the browser with nothing to install.
+1. **More UI languages** (ES, DE, FR): Pokédex names use PokeAPI and existing locale overrides.
 
 **Later (high value, medium cost)**
 
-4. **More UI languages** (ES, DE, FR): Pokémon names are already localised by PokeAPI.
-5. **Offline dataset** (names, types, sprites cached) for use without network.
+2. **Offline sprites and card images** if the runtime APIs allow it without bloating the app.
+3. **Real auto-update** with an NSIS installer on Windows.
 
 **After (high cost or niche value)**
 
-6. **Real auto-update** with an NSIS installer on Windows.
-7. **Variants** (shiny, regional forms) as a state separate from owned.
+4. **Additional optional auth providers** beyond built-in username/password and optional OIDC.
+5. **Collection tools** such as richer comparison views or import merging.
 
 Done: undo on bulk actions, search beyond the active generation, summary with percentage and almost
-complete generations (0.6.x); TCG cards with variants and indicative prices (0.8.0).
+complete generations (0.6.x); TCG cards with variants and indicative prices (0.8.0); local data
+model in IndexedDB, multiple collections, shiny and regional forms, card quantities, wishlist,
+Settings, offline names/types cache; optional self-hosted server with sync, invites/accounts,
+optional OIDC sign-in, read-only sharing, comparison, admin panel/backups, PWA, Docker image and
+self-hosting guide.
 
-Discarded for now: accounts and cloud sync, trading or social features, game mechanics, competitive
-stats.
+Discarded for now: public hosted instance, trading or social features, game mechanics, competitive
+stats, theme switcher, passkeys, magic links, end-to-end encryption, real-time sync, push
+notifications, GitHub Pages web version, native iOS app, image caching/proxy on the server.

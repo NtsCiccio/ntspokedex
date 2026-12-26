@@ -40,6 +40,7 @@ export interface TcgCardDetail {
   name: string;
   image?: string;
   rarity?: string;
+  dexId?: number[];
   set: TcgCardSet;
   variants?: TcgCardVariants;
   pricing?: TcgCardPricing;

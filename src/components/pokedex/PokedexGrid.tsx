@@ -18,10 +18,12 @@ import {
   type StatusFilter,
   serializeMissing,
 } from "@/lib/collection";
+import { type PokemonTarget, pokemonWishlistKey, type WishlistKind } from "@/lib/collectionModel";
 import { downloadBlob } from "@/lib/download";
 import { localizePokemonName } from "@/lib/pokemonNames";
 import { outsideGeneration } from "@/lib/search";
 import { fetchPokemonByGeneration } from "@/services/pokeapi";
+import type { TcgCardDetail } from "@/types/tcgdex";
 import { OtherGenerationMatches } from "./OtherGenerationMatches";
 import { PokemonCard } from "./PokemonCard";
 import { PokemonDetailSheet } from "./PokemonDetailSheet";
@@ -37,13 +39,20 @@ interface Props {
   ownedCards: Set<string>;
   onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
   onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
-  onCardsLoaded: (dexId: number, cardIds: string[]) => void;
+  onCardsLoaded: (dexId: number, cards: TcgCardDetail[]) => void;
   onMarkAllOwned: (ids: number[]) => void;
   onGoToGeneration: (name: string) => void;
   onReset: () => void;
+  wishlist?: Set<string>;
+  onToggleWishlist?: (kind: WishlistKind, itemKey: string, present: boolean) => void;
+  isPokemonTargetOwned?: (target: PokemonTarget) => boolean;
+  onTogglePokemonTarget?: (target: PokemonTarget, owned: boolean) => void;
+  cardQuantities?: Record<string, number>;
+  onSetCardQuantity?: (dexId: number, cardId: string, variant: string, quantity: number) => void;
 }
 
 const SKELETON_KEYS = Array.from({ length: 24 }, (_, i) => `skeleton-${i}`);
+const EMPTY_WISHLIST = new Set<string>();
 
 export function PokedexGrid({
   activeGen,
@@ -58,24 +67,43 @@ export function PokedexGrid({
   onMarkAllOwned,
   onGoToGeneration,
   onReset,
+  wishlist,
+  onToggleWishlist,
+  isPokemonTargetOwned,
+  onTogglePokemonTarget,
+  cardQuantities,
+  onSetCardQuantity,
 }: Props) {
   const { t, i18n } = useTranslation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const wishlistSet = wishlist ?? EMPTY_WISHLIST;
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["pokemon", activeGen],
-    queryFn: () => fetchPokemonByGeneration(activeGen),
+    queryFn: () => fetchPokemonByGeneration(activeGen, i18n.language),
     staleTime: 1000 * 60 * 60,
   });
 
   const { data: typeTranslations } = useTypeTranslations();
 
-  const filteredData = filterPokemon(data ?? [], searchTerm, statusFilter, ownedPokemon);
+  const filteredData = filterPokemon(
+    data ?? [],
+    searchTerm,
+    statusFilter,
+    ownedPokemon,
+    wishlistSet,
+  );
   // "missing" means not owned, regardless of the active search/status filters
   const missing = missingPokemon(data ?? [], ownedPokemon);
 
   const globalMatches = useGlobalSearch(searchTerm);
-  const elsewhere = outsideGeneration(globalMatches, activeGen, statusFilter, ownedPokemon);
+  const elsewhere = outsideGeneration(
+    globalMatches,
+    activeGen,
+    statusFilter,
+    ownedPokemon,
+    wishlistSet,
+  );
 
   const otherGenerationPanel =
     elsewhere.length > 0 ? (
@@ -210,6 +238,7 @@ export function PokedexGrid({
             key={pokemon.id}
             pokemon={pokemon}
             isOwned={ownedPokemon.has(pokemon.id)}
+            isWishlisted={wishlistSet.has(pokemonWishlistKey(pokemon.id))}
             typeTranslations={typeTranslations}
             onSelect={() => setSelectedId(pokemon.id)}
             onToggleOwned={onToggleOwned}
@@ -231,6 +260,12 @@ export function PokedexGrid({
         total={filteredData.length}
         onPrevious={previous ? () => setSelectedId(previous.id) : undefined}
         onNext={next ? () => setSelectedId(next.id) : undefined}
+        cardQuantities={cardQuantities}
+        onSetCardQuantity={onSetCardQuantity}
+        wishlist={wishlist}
+        onToggleWishlist={onToggleWishlist}
+        isPokemonTargetOwned={isPokemonTargetOwned}
+        onTogglePokemonTarget={onTogglePokemonTarget}
       />
     </>
   );

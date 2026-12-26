@@ -218,4 +218,12 @@ describe("PokedexGrid", () => {
     // the filters did not change: only marking the Pokémon must not close the sheet
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeNull());
   });
+
+  it("shows the wishlist indicator and filters to wishlisted Pokémon", async () => {
+    setup({ statusFilter: "wishlist", wishlist: new Set(["pokemon:25"]) });
+
+    expect(await screen.findByText("Pikachu")).toBeTruthy();
+    expect(screen.queryByText("Bulbasaur")).toBeNull();
+    expect(screen.getByLabelText("Lista desideri")).toBeTruthy();
+  });
 });

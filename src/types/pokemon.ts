@@ -5,7 +5,10 @@ export interface PokemonDetailResponse {
   weight: number;
   sprites: {
     front_default: string;
-    other?: { "official-artwork": { front_default: string } };
+    front_shiny?: string;
+    other?: {
+      "official-artwork"?: { front_default: string; front_shiny?: string };
+    };
   };
   types: { slot: number; type: { name: string; url: string } }[];
   stats: { base_stat: number; stat: { name: string } }[];
@@ -23,14 +26,25 @@ export interface PokemonStat {
   value: number;
 }
 
+export type RegionalFormRegion = "alola" | "galar" | "hisui" | "paldea";
+
+export interface PokemonForm {
+  form: string;
+  region: RegionalFormRegion;
+  breed: string;
+  key: string;
+}
+
 export interface PokemonDetail {
   id: number;
   localizedName: string;
   sprite: string;
+  shinySprite?: string;
   types: string[];
   height: number;
   weight: number;
   stats: PokemonStat[];
+  forms?: PokemonForm[];
 }
 
 export interface GenerationWithRegion {
@@ -50,7 +64,12 @@ export interface GenerationDetailResponse {
 }
 
 export interface PokemonSpeciesResponse {
+  name?: string;
   names: { language: { name: string }; name: string }[];
+  varieties?: {
+    is_default: boolean;
+    pokemon: { name: string; url: string };
+  }[];
 }
 
 export interface TypeListResponse {
@@ -59,4 +78,5 @@ export interface TypeListResponse {
 
 export interface TypeDetailResponse {
   names: { language: { name: string }; name: string }[];
+  pokemon?: { slot: number; pokemon: { name: string; url: string } }[];
 }

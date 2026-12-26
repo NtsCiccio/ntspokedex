@@ -50,4 +50,16 @@ describe("outsideGeneration", () => {
 
     expect(result.map((match) => match.id)).toEqual([152]);
   });
+
+  it("keeps only the wishlisted ones when filtering by wishlist", () => {
+    const result = outsideGeneration(
+      matches,
+      "generation-i",
+      "wishlist",
+      new Set(),
+      new Set(["pokemon:155"]),
+    );
+
+    expect(result.map((match) => match.id)).toEqual([155]);
+  });
 });
