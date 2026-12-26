@@ -249,7 +249,7 @@ export function PokemonCards({
                 </fieldset>
               </div>
 
-              <div className="flex shrink-0 flex-col items-center gap-1 self-start">
+              <div className="flex shrink-0 flex-col items-end gap-1 self-start">
                 {onToggleWishlist && (
                   <Button
                     size="icon-sm"

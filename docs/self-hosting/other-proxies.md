@@ -53,7 +53,8 @@ Configuration in `.env`:
 
 ```bash
 PUBLIC_URL=https://pokedex.example.com
-BETTER_AUTH_SECRET=replace-with-a-long-random-string
+POKEDEX_VERSION=X.Y.Z
+BETTER_AUTH_SECRET=<output of openssl rand -hex 32>
 TRUSTED_PROXIES=172.16.0.0/12
 ```
 

@@ -13,13 +13,7 @@ import {
   setPokemonOwned,
   setWishlistEntry,
 } from "@/lib/collectionDb";
-import {
-  connectAccount,
-  loginAndFetchContext,
-  logoutWithChoice,
-  oidcAndFetchContext,
-  syncNow,
-} from "@/lib/syncEngine";
+import { connectAccount, loginAndFetchContext, logoutWithChoice, syncNow } from "@/lib/syncEngine";
 import {
   applyServerChanges,
   emptyDocument,
@@ -27,7 +21,6 @@ import {
   type SyncResponse,
 } from "@/lib/syncModel";
 import {
-  getMe,
   getServerInfo,
   listServerCollections,
   login,
@@ -327,6 +320,55 @@ describe("sync engine", () => {
     expect(state.pending).toEqual([]);
   });
 
+  it("keeps edits made while a full resync is downloading", async () => {
+    await createCollection("Main", "c1");
+    await seedLoggedIn("old-epoch");
+    const collection = {
+      type: "collection" as const,
+      collectionId: "c1",
+      name: "Main",
+      sortOrder: 0,
+      deletedAt: null,
+      rev: 1,
+    };
+    vi.mocked(syncRequest).mockImplementationOnce(async () => {
+      await setPokemonOwned("c1", { dexId: 7, form: "", shiny: false }, true);
+      return emptyResponse({ changes: [collection] });
+    });
+    vi.mocked(syncRequest).mockResolvedValue(emptyResponse());
+
+    await syncNow();
+
+    const pushed = vi.mocked(syncRequest).mock.calls.flatMap((call) => call[2].mutations);
+    expect(pushed).toEqual([expect.objectContaining({ type: "pokemon.set", dexId: 7 })]);
+    const state = await getCollectionState("c1");
+    expect(state.pokemon.map((entry) => entry.dexId)).toEqual([7]);
+  });
+
+  it("does not lose edits that race with applying a server response", async () => {
+    await createCollection("Main", "c1");
+    await seedLoggedIn();
+    vi.mocked(syncRequest).mockResolvedValue(emptyResponse());
+
+    const edits: Promise<void>[] = [];
+    const running = syncNow();
+    for (let dexId = 1; dexId <= 60; dexId += 1) {
+      edits.push(setPokemonOwned("c1", { dexId, form: "", shiny: false }, true));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await Promise.all([running, ...edits]);
+    await syncNow();
+
+    const pushed = new Set(
+      vi
+        .mocked(syncRequest)
+        .mock.calls.flatMap((call) => call[2].mutations)
+        .map((mutation) => (mutation.type === "pokemon.set" ? mutation.dexId : 0)),
+    );
+    expect(pushed.size).toBe(60);
+    expect((await getCollectionState("c1")).pokemon).toHaveLength(60);
+  });
+
   it("aborts full resync when the automatic backup is cancelled", async () => {
     await createCollection("Main", "c1");
     await seedLoggedIn("old-epoch");
@@ -398,7 +440,7 @@ describe("sync engine", () => {
     expect(firstPush?.[2].mutations.some((mutation) => mutation.type === "pokemon.set")).toBe(true);
 
     // use_server: local data is backed up, then local storage is replaced with server data.
-    await replaceAllData(localDocument, { track: false });
+    await replaceAllData(localDocument);
     vi.mocked(syncRequest).mockReset();
     vi.mocked(syncRequest).mockResolvedValueOnce(
       emptyResponse({
@@ -455,6 +497,22 @@ describe("sync engine", () => {
     );
   });
 
+  it("connects an empty device to server data without asking for a backup", async () => {
+    await createCollection("Default", "local-c1");
+    const onBackupLocal = vi.fn().mockResolvedValue(false);
+    vi.mocked(syncRequest).mockResolvedValue(emptyResponse());
+    const outcome = await connectAccount({
+      baseUrl: "https://pokedex.example.com",
+      auth: { token: "token", user: { id: "u1", username: "admin", role: "admin" } },
+      choice: "use_server",
+      localDocument: await getCollectionDocument(),
+      serverCollectionIds: ["server-c1"],
+      options: { onBackupLocal },
+    });
+    expect(outcome.status).toBe("idle");
+    expect(onBackupLocal).not.toHaveBeenCalled();
+  });
+
   it("prepares login context and choices from local and server data", async () => {
     await createCollection("Local", "local-c1");
     await setPokemonOwned("local-c1", { dexId: 1, form: "", shiny: false }, true);
@@ -480,36 +538,6 @@ describe("sync engine", () => {
     expect(context.choices).toEqual(["add", "use_server", "overwrite_server"]);
     expect(context.serverCollectionIds).toEqual(["server-c1"]);
     expect(context.localDocument.collections[0].pokemon).toHaveLength(1);
-  });
-
-  it("prepares the connect context from an OIDC session token", async () => {
-    await createCollection("Local", "local-c1");
-    await setPokemonOwned("local-c1", { dexId: 1, form: "", shiny: false }, true);
-    vi.mocked(getMe).mockResolvedValue({
-      id: "u2",
-      username: "alice",
-      role: "member",
-    });
-    vi.mocked(listServerCollections).mockResolvedValue([
-      {
-        id: "server-c1",
-        name: "Server",
-        sortOrder: 0,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-        rev: 1,
-      },
-    ]);
-
-    const context = await oidcAndFetchContext("https://pokedex.example.com", "oidc-token");
-
-    expect(getMe).toHaveBeenCalledWith("https://pokedex.example.com", "oidc-token");
-    expect(context.auth).toEqual({
-      token: "oidc-token",
-      user: { id: "u2", username: "alice", role: "member" },
-    });
-    expect(context.serverCollectionIds).toEqual(["server-c1"]);
-    expect(context.choices).toEqual(["add", "use_server", "overwrite_server"]);
   });
 
   it("logs out keeping or removing local data", async () => {

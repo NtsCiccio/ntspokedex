@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cardIsOwned,
-  toggleCardOwned,
-  toggleVariantOwned,
-  variantIsOwned,
-  variantKey,
-} from "@/lib/collection";
+import { cardIsOwned, variantIsOwned, variantKey } from "@/lib/collection";
 import { cardImageUrl, cardVariants, formatPrice, pickCardPrice } from "@/lib/tcgdex";
 
 describe("pickCardPrice", () => {
@@ -93,16 +87,5 @@ describe("card ownership", () => {
     expect(cardIsOwned(owned, "swsh3-136")).toBe(true);
     expect(variantIsOwned(owned, "swsh3-136", "reverse")).toBe(true);
     expect(variantIsOwned(owned, "swsh3-136", "normal")).toBe(false);
-  });
-
-  it("unmarking the card drops its variants too", () => {
-    const owned = new Set(["swsh3-136", variantKey("swsh3-136", "holo"), "base1-4"]);
-    expect([...toggleCardOwned(owned, "swsh3-136")]).toEqual(["base1-4"]);
-  });
-
-  it("toggles a single variant on and off", () => {
-    const owned = toggleVariantOwned(new Set(), "swsh3-136", "normal");
-    expect([...owned]).toEqual([variantKey("swsh3-136", "normal")]);
-    expect([...toggleVariantOwned(owned, "swsh3-136", "normal")]).toEqual([]);
   });
 });

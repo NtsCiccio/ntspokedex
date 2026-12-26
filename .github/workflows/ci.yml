@@ -1,9 +1,9 @@
 name: CI
 
+# Work happens on develop, checked locally; CI runs when it reaches main.
 on:
   push:
-    branches: [main, master]
-  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,11 +17,11 @@ jobs:
     name: Tests and web build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -38,11 +38,11 @@ jobs:
     name: Server checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -59,10 +59,19 @@ jobs:
     name: Server image smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
+      - uses: docker/setup-buildx-action@v4
+
+      # the release workflow reads this cache: a tag can only reuse what main has saved
       - name: Build image
-        run: docker build -t ntspokedex-server:ci .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ntspokedex-server:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Smoke test image
         run: |
@@ -96,73 +105,3 @@ jobs:
             -d "{\"since\":0,\"epoch\":$epoch,\"mutations\":[{\"id\":\"ci-1\",\"type\":\"collection.upsert\",\"collectionId\":\"ci-collection\",\"name\":\"CI\",\"order\":0}]}" \
             http://127.0.0.1:3000/api/v1/sync \
             | jq -e --argjson epoch "$epoch" '.epoch == $epoch and (.changes | length) >= 1' >/dev/null
-
-  desktop-check:
-    name: Desktop build check
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm run build
-
-      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
-
-  android-check:
-    name: Android build check
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - uses: android-actions/setup-android@v4
-        with:
-          # older cmdline-tools read an SDK catalog that stops at android-36
-          cmdline-tools-version: 17093898
-
-      - name: Install Android SDK and NDK
-        run: sdkmanager "platform-tools" "platforms;android-37" "ndk;29.0.13846066"
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-          key: android
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm run build
-
-      - name: Cargo check for Android
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.13846066
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.13846066
-        run: cargo check --locked --target aarch64-linux-android --manifest-path src-tauri/Cargo.toml

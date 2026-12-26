@@ -72,6 +72,18 @@ describe("collections", () => {
 });
 
 describe("collection state", () => {
+  it("reads only its own entries, even when ids share a prefix or need escaping", async () => {
+    const ids = ["c1", "c10", 'c"1', "c1,2"];
+    for (const [index, id] of ids.entries()) {
+      await createCollection(id, id);
+      await setPokemonOwned(id, { dexId: index + 1, form: "", shiny: false }, true);
+    }
+    for (const [index, id] of ids.entries()) {
+      const { pokemon } = await getCollectionState(id);
+      expect(pokemon).toEqual([{ collectionId: id, dexId: index + 1, form: "", shiny: false }]);
+    }
+  });
+
   it("persists Pokémon, card quantities and rule 12 per collection", async () => {
     await createCollection("Main", "c1");
     await createCollection("Other", "c2");

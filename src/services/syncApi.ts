@@ -95,6 +95,7 @@ export interface CardCompareEntry {
   other: number;
   mineDuplicate: boolean;
   otherDuplicate: boolean;
+  dexIds: number[];
 }
 
 export interface CompareResult {
@@ -117,7 +118,6 @@ export interface AdminUser {
   username: string | null;
   displayUsername: string | null;
   name: string;
-  email: string | null;
   role: "admin" | "member";
   disabled: boolean;
   createdAt: string;
@@ -146,8 +146,6 @@ export interface AdminSettings {
   groupName: string;
   openRegistration: boolean;
   backupRetention: number;
-  smtpConfigured: boolean;
-  oidcConfigured: boolean;
 }
 
 export interface AdminBackupRun {
@@ -178,11 +176,11 @@ interface RequestOptions {
   token?: string | null;
 }
 
-async function request<T>(
+async function send(
   baseUrl: string,
   path: string,
   options: RequestOptions = {},
-): Promise<{ data: T; response: Response }> {
+): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
@@ -209,6 +207,15 @@ async function request<T>(
       body.message ?? `Request failed (${response.status})`,
     );
   }
+  return response;
+}
+
+async function request<T>(
+  baseUrl: string,
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T; response: Response }> {
+  const response = await send(baseUrl, path, options);
   if (response.status === 204) return { data: null as T, response };
   const data = (await response.json()) as T;
   return { data, response };
@@ -233,7 +240,9 @@ export function normalizeServerUrl(raw: string): string {
     throw new SyncApiError(0, "invalid_server_url", "Server URL must be the root of a hostname");
   }
   const isLocalHttp = url.protocol === "http:" && localHost(url.hostname);
-  if (url.protocol !== "https:" && !(isLocalHttp && import.meta.env.DEV)) {
+  // A page already loaded over HTTP comes from a server that allows it (ALLOW_HTTP).
+  const isOwnServer = url.origin === window.location.origin;
+  if (url.protocol !== "https:" && !isOwnServer && !(isLocalHttp && import.meta.env.DEV)) {
     throw new SyncApiError(0, "invalid_server_url", "Server URL must use HTTPS");
   }
   return url.origin;
@@ -275,13 +284,12 @@ export async function login(
 
 export async function register(
   baseUrl: string,
-  input: { username: string; password: string; email?: string; invite?: string },
+  input: { username: string; password: string; invite?: string },
 ): Promise<AuthResult> {
   const body: Record<string, string> = {
     username: input.username,
     password: input.password,
   };
-  if (input.email?.trim()) body.email = input.email.trim();
   if (input.invite?.trim()) body.invite = input.invite.trim();
   const { data, response } = await request<{ token?: string; user?: { id: string } }>(
     baseUrl,
@@ -292,50 +300,6 @@ export async function register(
   if (!token) throw new SyncApiError(500, "missing_token", "Registration response had no token");
   const me = await getMe(baseUrl, token);
   return { token, user: me };
-}
-
-export interface OidcAvailability {
-  oidc: { displayName: string } | null;
-  inviteRequired: boolean;
-}
-
-export interface OidcStartResult {
-  flowId: string;
-  pollSecret: string;
-  authorizationUrl?: string;
-  launchUrl?: string;
-  expiresAt: string;
-}
-
-export type OidcPollResult =
-  | { status: "pending" }
-  | { status: "complete"; token: string }
-  | { status: "failed"; error: string };
-
-export async function getOidcAvailability(baseUrl: string): Promise<OidcAvailability> {
-  const { data } = await request<OidcAvailability>(baseUrl, "/api/v1/auth/oidc/config");
-  return data;
-}
-
-export async function startOidc(
-  baseUrl: string,
-  input: { mode: "browser" | "native"; invite?: string },
-): Promise<OidcStartResult> {
-  const { data } = await request<OidcStartResult>(baseUrl, "/api/v1/auth/oidc/start", {
-    body: input,
-  });
-  return data;
-}
-
-export async function pollOidc(
-  baseUrl: string,
-  flowId: string,
-  pollSecret: string,
-): Promise<OidcPollResult> {
-  const { data } = await request<OidcPollResult>(baseUrl, "/api/v1/auth/oidc/poll", {
-    body: { flowId, pollSecret },
-  });
-  return data;
 }
 
 export async function getMe(baseUrl: string, token: string): Promise<SyncUser> {
@@ -351,6 +315,18 @@ export async function getMe(baseUrl: string, token: string): Promise<SyncUser> {
 
 export async function logout(baseUrl: string, token: string): Promise<void> {
   await request<null>(baseUrl, "/api/v1/auth/logout", { method: "POST", token });
+}
+
+export async function changePassword(
+  baseUrl: string,
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await request<null>(baseUrl, "/api/v1/auth/password", {
+    token,
+    body: { currentPassword, newPassword },
+  });
 }
 
 export async function listSessions(baseUrl: string, token: string): Promise<SessionInfo[]> {
@@ -585,4 +561,13 @@ export async function createAdminBackup(baseUrl: string, token: string): Promise
     body: {},
   });
   return data.backup;
+}
+
+export async function downloadAdminBackup(
+  baseUrl: string,
+  token: string,
+  filename: string,
+): Promise<Blob> {
+  const path = `/api/v1/admin/backups/${encodeURIComponent(filename)}`;
+  return (await send(baseUrl, path, { token })).blob();
 }

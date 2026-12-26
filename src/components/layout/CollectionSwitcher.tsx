@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -82,15 +83,17 @@ export function CollectionSwitcher({
           <ChevronDown className="h-4 w-4 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-56">
-          <DropdownMenuLabel>{t("collection")}</DropdownMenuLabel>
-          {collections.map((collection) => (
-            <DropdownMenuItem key={collection.id} onClick={() => onSelect(collection.id)}>
-              <Check
-                className={collection.id === activeCollectionId ? "opacity-100" : "opacity-0"}
-              />
-              <span className="truncate">{collection.name}</span>
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("collection")}</DropdownMenuLabel>
+            {collections.map((collection) => (
+              <DropdownMenuItem key={collection.id} onClick={() => onSelect(collection.id)}>
+                <Check
+                  className={collection.id === activeCollectionId ? "opacity-100" : "opacity-0"}
+                />
+                <span className="truncate">{collection.name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => openDialog({ mode: "create" })}>
             <Plus />

@@ -8,11 +8,3 @@ export function readStored<T>(key: string, parse: (raw: string) => T, fallback: 
     return fallback;
   }
 }
-
-export function writeStored(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // storage full or disabled: keep the in-memory state instead of crashing
-  }
-}

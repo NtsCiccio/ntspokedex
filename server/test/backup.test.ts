@@ -28,15 +28,25 @@ afterEach(() => {
   }
 });
 
+function seedOlderDatabase(databasePath: string): void {
+  const older = new Database(databasePath);
+  older.exec("CREATE TABLE older (id INTEGER)");
+  older.close();
+}
+
 describe("backups and migrations", () => {
   it("backups before applying pending migrations and records the run", async () => {
-    server = createTestServer();
-    const files = listBackupFiles(server.config.backupDir);
+    tempDir = mkdtempSync(path.join(tmpdir(), "ntspokedex-server-"));
+    const config = testConfig(tempDir);
+    seedOlderDatabase(config.databasePath);
+    const instance = createServer(config);
+    const files = listBackupFiles(config.backupDir);
     expect(files).toHaveLength(1);
     expect(files[0].filename).toMatch(/^pokedex-.*\.sqlite$/);
-    const runs = server.instance.sqlite
+    const runs = instance.sqlite
       .prepare("SELECT trigger, status, filename FROM backup_runs")
       .all() as { trigger: string; status: string; filename: string }[];
+    instance.close();
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({
       trigger: "auto",
@@ -45,17 +55,18 @@ describe("backups and migrations", () => {
     });
   });
 
-  it("does not backup again when there are no pending migrations", async () => {
+  it("saves nothing for a new installation or without pending migrations", async () => {
     server = createTestServer();
     const dir = server.dir;
     const config = server.config;
+    expect(listBackupFiles(config.backupDir)).toHaveLength(0);
     server.instance.close();
     server = null;
 
     tempDir = dir;
     const reopened = createServer(config);
     try {
-      expect(listBackupFiles(config.backupDir)).toHaveLength(1);
+      expect(listBackupFiles(config.backupDir)).toHaveLength(0);
     } finally {
       reopened.close();
     }
@@ -66,13 +77,14 @@ describe("backups and migrations", () => {
     const blockedPath = path.join(tempDir, "not-a-directory");
     writeFileSync(blockedPath, "file");
     const config = testConfig(tempDir, { backupDir: blockedPath });
+    seedOlderDatabase(config.databasePath);
     expect(() => createServer(config)).toThrow();
     const probe = new Database(config.databasePath, { readonly: true });
     try {
       const tables = probe.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
         name: string;
       }[];
-      expect(tables).toEqual([]);
+      expect(tables).toEqual([{ name: "older" }]);
     } finally {
       probe.close();
     }
@@ -126,12 +138,15 @@ describe("backups and migrations", () => {
     const runs = server.instance.sqlite
       .prepare("SELECT trigger, status FROM backup_runs WHERE trigger = 'auto'")
       .all() as { trigger: string; status: string }[];
-    expect(runs.length).toBeGreaterThanOrEqual(3);
+    expect(runs).toHaveLength(2);
     expect(runs.every((run) => run.status === "success")).toBe(true);
   });
 
   it("uses the admin retention setting for automatic backups", () => {
     server = createTestServer();
+    for (const day of ["2026-01-01", "2026-01-02"]) {
+      createBackup(server.instance.sqlite, server.config.backupDir, { now: new Date(day) });
+    }
     server.instance.db
       .update(appSettings)
       .set({ backupRetention: 2 })

@@ -12,7 +12,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -42,8 +42,8 @@ interface Props {
   isOwned: boolean;
   onToggleOwned: (id: number) => void;
   ownedCards: Set<string>;
-  onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
-  onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
+  onToggleCard: (dexId: number, cardId: string) => void;
+  onToggleVariant: (dexId: number, cardId: string, variant: string) => void;
   onCardsLoaded: (dexId: number, cards: TcgCardDetail[]) => void;
   position: number;
   total: number;
@@ -82,12 +82,20 @@ export function PokemonDetailSheet({
   const { data: typeTranslations } = useTypeTranslations();
   const [tab, setTab] = useState<"details" | "cards">("details");
   const cardsQuery = usePokemonCards(pokemonId, i18n.language, isOpen && tab === "cards");
-  const cardIds = useMemo(() => cardsQuery.cards.map((card) => card.id), [cardsQuery.cards]);
 
   useEffect(() => {
     if (pokemonId === null || cardsQuery.cards.length === 0) return;
     onCardsLoaded(pokemonId, cardsQuery.cards);
   }, [pokemonId, cardsQuery.cards, onCardsLoaded]);
+
+  const statLabels: Record<string, string> = {
+    hp: t("stat_hp"),
+    attack: t("stat_attack"),
+    defense: t("stat_defense"),
+    "special-attack": t("stat_special_attack"),
+    "special-defense": t("stat_special_defense"),
+    speed: t("stat_speed"),
+  };
 
   const selectTab = (next: "details" | "cards") => {
     setTab(next);
@@ -217,10 +225,10 @@ export function PokemonDetailSheet({
               onRetry={() => cardsQuery.refetch()}
               ownedCards={ownedCards}
               onToggleCard={(cardId) => {
-                if (pokemonId !== null) onToggleCard(pokemonId, cardId, cardIds);
+                if (pokemonId !== null) onToggleCard(pokemonId, cardId);
               }}
               onToggleVariant={(cardId, variant) => {
-                if (pokemonId !== null) onToggleVariant(pokemonId, cardId, variant, cardIds);
+                if (pokemonId !== null) onToggleVariant(pokemonId, cardId, variant);
               }}
               cardQuantities={cardQuantities}
               onSetQuantity={
@@ -289,7 +297,7 @@ export function PokemonDetailSheet({
                 {data.stats.map((stat) => (
                   <div key={stat.name} className="flex items-center gap-3 text-xs">
                     <span className="w-28 text-right font-medium text-muted-foreground">
-                      {stat.name}
+                      {statLabels[stat.name] ?? stat.name}
                     </span>
                     <Progress value={(stat.value / 255) * 100} className="h-1.5 flex-1" />
                     <span className="w-8 text-right font-semibold tabular-nums">{stat.value}</span>
@@ -388,7 +396,7 @@ export function PokemonDetailSheet({
         {data && tab === "details" && (
           <SheetFooter className="flex-col gap-2 border-t p-4 sm:flex-row">
             <Button
-              className="w-full max-sm:h-10"
+              className="w-full max-sm:h-10 sm:w-auto sm:flex-1"
               variant={isOwned ? "secondary" : "default"}
               onClick={() => onToggleOwned(data.id)}
             >

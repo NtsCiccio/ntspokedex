@@ -1,4 +1,5 @@
 import type { GenerationWithRegion, Pokemon } from "@/types/pokemon";
+import { SPRITES_BASE } from "./catalog";
 import { readCacheEntry, writeCacheEntry } from "./collectionDb";
 import { localizePokemonName } from "./pokemonNames";
 import type { SpeciesEntry } from "./search";
@@ -91,7 +92,7 @@ export async function buildOfflineGenerationPokemon(
     .map((id) => ({
       id,
       name: localizePokemonName(id, names?.[id] ?? `#${id}`, language),
-      sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`,
+      sprite: `${SPRITES_BASE}/pokemon/other/official-artwork/${id}.png`,
       types: types?.pokemonTypes[id] ?? [],
     }))
     .sort((left, right) => left.id - right.id);

@@ -14,9 +14,13 @@ import {
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SyncController } from "@/hooks/useSync";
+import type { ImportMode } from "@/lib/collectionImport";
+import { inviteCode } from "@/lib/invite";
 import { isBrowserPwa } from "@/lib/pwa";
 import type { ConnectChoice } from "@/lib/syncConnect";
+import { formatDateTime } from "@/lib/utils";
 import { AdminPanel } from "./AdminPanel";
+import { ChangePassword } from "./ChangePassword";
 
 export interface PendingImport {
   fileName: string;
@@ -36,8 +40,9 @@ interface Props {
   onExport: (format: "json" | "csv") => void;
   onChooseFile: () => void;
   pendingImport: PendingImport | null;
-  onConfirmImport: () => void;
+  onConfirmImport: (mode: ImportMode) => void;
   onCancelImport: () => void;
+  invite?: string;
   sync: SyncController;
 }
 
@@ -63,15 +68,6 @@ function Section({
   );
 }
 
-function formatSessionDate(value: string, language: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(language === "en" ? "en-US" : "it-IT", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
 export function SettingsSheet({
   open,
   onOpenChange,
@@ -84,6 +80,7 @@ export function SettingsSheet({
   pendingImport,
   onConfirmImport,
   onCancelImport,
+  invite: initialInvite = "",
   sync,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -94,11 +91,12 @@ export function SettingsSheet({
   const [serverInput, setServerInput] = useState(
     sync.state.serverUrl || (isPwa ? window.location.origin : ""),
   );
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register">(
+    initialInvite ? "register" : "login",
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [email, setEmail] = useState("");
-  const [invite, setInvite] = useState("");
+  const [invite, setInvite] = useState(initialInvite);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   useEffect(() => {
@@ -106,16 +104,11 @@ export function SettingsSheet({
     else if (isPwa) setServerInput(window.location.origin);
   }, [sync.state.serverUrl, isPwa]);
 
-  const { refreshSessions, loadOidcConfig } = sync;
+  const { refreshSessions } = sync;
   const userId = sync.state.user?.id;
   useEffect(() => {
     if (open && userId) void refreshSessions();
   }, [open, refreshSessions, userId]);
-  useEffect(() => {
-    if (!open || userId) return;
-    const timer = window.setTimeout(() => void loadOidcConfig(serverInput), 300);
-    return () => window.clearTimeout(timer);
-  }, [open, loadOidcConfig, serverInput, userId]);
 
   const submitAuth = (event: FormEvent) => {
     event.preventDefault();
@@ -126,8 +119,7 @@ export function SettingsSheet({
     void sync.register(serverInput, {
       username: username.trim(),
       password,
-      email: email.trim() || undefined,
-      invite: invite.trim() || undefined,
+      invite: inviteCode(invite) || undefined,
     });
   };
 
@@ -305,8 +297,8 @@ export function SettingsSheet({
                             <p className="mt-1 text-muted-foreground">
                               {t("settings_session_details", {
                                 ip: session.ipAddress ?? "—",
-                                created: formatSessionDate(session.createdAt, language),
-                                expires: formatSessionDate(session.expiresAt, language),
+                                created: formatDateTime(session.createdAt, language),
+                                expires: formatDateTime(session.expiresAt, language),
                               })}
                             </p>
                             {!session.current && (
@@ -324,15 +316,18 @@ export function SettingsSheet({
                         ))}
                       </div>
                     )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-3 max-sm:h-10"
-                      disabled={sync.busy}
-                      onClick={() => setLogoutOpen(true)}
-                    >
-                      {t("settings_logout")}
-                    </Button>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <ChangePassword sync={sync} />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="max-sm:h-10"
+                        disabled={sync.busy}
+                        onClick={() => setLogoutOpen(true)}
+                      >
+                        {t("settings_logout")}
+                      </Button>
+                    </div>
                   </>
                 )}
               </>
@@ -443,32 +438,6 @@ export function SettingsSheet({
                     />
                   </div>
                   {authMode === "register" && (
-                    <>
-                      <div className="space-y-1">
-                        <label htmlFor="settings-invite" className="text-xs text-muted-foreground">
-                          {t("settings_invite")}
-                        </label>
-                        <Input
-                          id="settings-invite"
-                          value={invite}
-                          onChange={(event) => setInvite(event.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label htmlFor="settings-email" className="text-xs text-muted-foreground">
-                          {t("settings_email")}
-                        </label>
-                        <Input
-                          id="settings-email"
-                          type="email"
-                          autoComplete="email"
-                          value={email}
-                          onChange={(event) => setEmail(event.target.value)}
-                        />
-                      </div>
-                    </>
-                  )}
-                  {authMode === "login" && sync.oidc?.inviteRequired && (
                     <div className="space-y-1">
                       <label htmlFor="settings-invite" className="text-xs text-muted-foreground">
                         {t("settings_invite")}
@@ -492,36 +461,6 @@ export function SettingsSheet({
                         : t("settings_register")}
                   </Button>
                 </form>
-                {sync.oidc && (
-                  <div className="mt-3 space-y-2 border-t pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full max-sm:h-10"
-                      disabled={sync.busy || serverInput.trim().length === 0}
-                      onClick={() =>
-                        void sync.loginWithOidc(serverInput, {
-                          invite: invite.trim() || undefined,
-                        })
-                      }
-                    >
-                      {sync.oidcPending
-                        ? t("settings_oidc_waiting")
-                        : t("settings_oidc_login", { provider: sync.oidc.displayName })}
-                    </Button>
-                    {sync.oidcPending && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="w-full max-sm:h-10"
-                        onClick={sync.cancelOidc}
-                      >
-                        {t("cancel")}
-                      </Button>
-                    )}
-                  </div>
-                )}
               </>
             )}
             {sync.error && <p className="mt-2 text-xs text-destructive">{sync.error}</p>}
@@ -536,7 +475,7 @@ export function SettingsSheet({
                   <dt className="text-muted-foreground">{t("settings_sync_last")}</dt>
                   <dd>
                     {sync.state.lastSyncAt
-                      ? formatSessionDate(new Date(sync.state.lastSyncAt).toISOString(), language)
+                      ? formatDateTime(new Date(sync.state.lastSyncAt).toISOString(), language)
                       : t("settings_sync_never")}
                   </dd>
                   <dt className="text-muted-foreground">{t("settings_sync_pending")}</dt>
@@ -616,8 +555,21 @@ export function SettingsSheet({
                   <p className="mt-2 text-xs text-amber-400">{t("data_import_server_warning")}</p>
                 )}
                 <p className="mt-2 text-xs text-muted-foreground">{t("data_import_backup_note")}</p>
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" className="max-sm:h-10" onClick={onConfirmImport}>
+                <p className="mt-2 text-xs text-muted-foreground">{t("data_import_merge_hint")}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    className="max-sm:h-10"
+                    onClick={() => onConfirmImport("merge")}
+                  >
+                    {t("data_import_merge")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="max-sm:h-10"
+                    onClick={() => onConfirmImport("replace")}
+                  >
                     {t("replace")}
                   </Button>
                   <Button

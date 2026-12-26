@@ -1,20 +1,18 @@
+# Server only: put your own HTTPS reverse proxy in front of 127.0.0.1:3000.
+# POKEDEX_BIND=0.0.0.0 opens it to the local network, for ALLOW_HTTP without a proxy.
 services:
   pokedex:
-    image: ghcr.io/ntsciccio/ntspokedex-server:X.Y.Z
+    image: ghcr.io/ntsciccio/ntspokedex-server:${POKEDEX_VERSION:?set POKEDEX_VERSION in .env}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${POKEDEX_BIND:-127.0.0.1}:3000:3000"
     env_file:
       - .env
-    environment:
-      NODE_ENV: production
-      HOST: 0.0.0.0
-      PORT: "3000"
-      DATABASE_PATH: /data/pokedex.sqlite
-      BACKUP_DIR: /data/backups
-      WEB_DIR: /app/web
     volumes:
       - pokedex-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   pokedex-data:

@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SyncController } from "@/hooks/useSync";
+import { downloadBlob } from "@/lib/download";
+import { inviteLink } from "@/lib/invite";
+import { formatDateTime } from "@/lib/utils";
 import {
   type AdminBackupList,
   type AdminInvite,
@@ -12,6 +15,7 @@ import {
   type CreatedInvite,
   createAdminBackup,
   createAdminInvite,
+  downloadAdminBackup,
   getAdminSettings,
   listAdminBackups,
   listAdminInvites,
@@ -27,15 +31,6 @@ import {
 interface Props {
   open: boolean;
   sync: SyncController;
-}
-
-function formatDate(value: string, language: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(language === "en" ? "en-US" : "it-IT", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
 }
 
 function formatSize(bytes: number): string {
@@ -195,6 +190,23 @@ export function AdminPanel({ open, sync }: Props) {
     });
   };
 
+  const downloadBackup = (filename: string) => {
+    if (!baseUrl || !token) return;
+    void run(async () => {
+      const blob = await downloadAdminBackup(baseUrl, token, filename);
+      if ((await downloadBlob(blob, filename)) === "failed") toast.error(t("download_error"));
+    });
+  };
+
+  const copyInviteLink = (link: string) => {
+    void run(async () => {
+      await navigator.clipboard.writeText(link);
+      toast.success(t("admin_invite_link_copied"));
+    });
+  };
+
+  const createdLink = createdInvite && baseUrl ? inviteLink(baseUrl, createdInvite.token) : null;
+
   if (loading) {
     return <p className="text-xs text-muted-foreground">{t("loading")}</p>;
   }
@@ -252,14 +264,6 @@ export function AdminPanel({ open, sync }: Props) {
               {settings?.openRegistration ? t("admin_enabled") : t("admin_disabled")}
             </Button>
           </div>
-          {settings && (
-            <p className="text-xs text-muted-foreground">
-              {t("admin_optional_services", {
-                smtp: settings.smtpConfigured ? t("admin_enabled") : t("admin_disabled"),
-                oidc: settings.oidcConfigured ? t("admin_enabled") : t("admin_disabled"),
-              })}
-            </p>
-          )}
         </div>
       </section>
 
@@ -313,7 +317,7 @@ export function AdminPanel({ open, sync }: Props) {
                       >
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">
                           {session.userAgent ?? t("settings_session_unknown_device")} ·{" "}
-                          {formatDate(session.createdAt, language)}
+                          {formatDateTime(session.createdAt, language)}
                         </span>
                         <Button
                           variant="outline"
@@ -343,10 +347,25 @@ export function AdminPanel({ open, sync }: Props) {
             {t("admin_invite_create")}
           </Button>
         </div>
-        {createdInvite && (
+        {createdInvite && createdLink && (
           <div className="mb-2 rounded-lg border border-dashed p-2 text-xs">
             <p className="text-muted-foreground">{t("admin_invite_created_hint")}</p>
-            <p className="mt-1 font-mono break-all">{createdInvite.token}</p>
+            <p className="mt-2 text-muted-foreground">{t("admin_invite_link")}</p>
+            <p className="font-mono break-all select-all">{createdLink}</p>
+            {/* the clipboard is missing when the server is reached over plain HTTP */}
+            {navigator.clipboard && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-1 max-sm:h-10"
+                disabled={busy}
+                onClick={() => copyInviteLink(createdLink)}
+              >
+                {t("admin_invite_copy_link")}
+              </Button>
+            )}
+            <p className="mt-2 text-muted-foreground">{t("admin_invite_code")}</p>
+            <p className="font-mono break-all select-all">{createdInvite.token}</p>
           </div>
         )}
         <div className="space-y-1.5">
@@ -359,7 +378,7 @@ export function AdminPanel({ open, sync }: Props) {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-xs"
               >
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                  {formatDate(invite.createdAt, language)} ·{" "}
+                  {formatDateTime(invite.createdAt, language)} ·{" "}
                   {invite.used
                     ? t("admin_invite_used")
                     : invite.expired
@@ -392,25 +411,37 @@ export function AdminPanel({ open, sync }: Props) {
             {t("admin_backup_create")}
           </Button>
         </div>
+        <p className="mb-2 text-xs text-muted-foreground">{t("admin_backup_hint")}</p>
         <div className="space-y-1.5">
           {backups.backups.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t("admin_backups_empty")}</p>
           ) : (
-            backups.backups.map((run) => (
-              <div key={run.id} className="rounded-lg border px-2 py-1.5 text-xs">
+            backups.backups.map((entry) => (
+              <div key={entry.id} className="rounded-lg border px-2 py-1.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 flex-1 truncate">
-                    {run.filename ?? t("admin_backup_no_file")}
+                    {entry.filename ?? t("admin_backup_no_file")}
                   </span>
                   <span className="text-muted-foreground">
-                    {run.trigger} · {run.status}
+                    {entry.trigger} · {entry.status}
                   </span>
                 </div>
                 <p className="mt-0.5 text-muted-foreground">
-                  {formatDate(run.startedAt, language)}
-                  {run.size !== null ? ` · ${formatSize(run.size)}` : ""}
-                  {run.error ? ` · ${run.error}` : ""}
+                  {formatDateTime(entry.startedAt, language)}
+                  {entry.size !== null ? ` · ${formatSize(entry.size)}` : ""}
+                  {entry.error ? ` · ${entry.error}` : ""}
                 </p>
+                {backups.files.some((file) => file.filename === entry.filename) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-1.5 max-sm:h-10"
+                    disabled={busy}
+                    onClick={() => entry.filename && downloadBackup(entry.filename)}
+                  >
+                    {t("admin_backup_download")}
+                  </Button>
+                )}
               </div>
             ))
           )}

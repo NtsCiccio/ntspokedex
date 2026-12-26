@@ -61,7 +61,7 @@ export function PokemonCard({
         aria-pressed={isOwned}
         aria-label={isOwned ? t("remove_from_collection") : t("add_to_collection")}
         onClick={handleToggle}
-        className="absolute top-1 right-1 z-10 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground/40 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+        className="absolute top-1 right-1 z-10 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground/40 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:pointer-fine:h-8 sm:pointer-fine:w-8"
       >
         {isOwned ? (
           <CheckCircle2 className="h-5 w-5 text-primary sm:h-4 sm:w-4" />

@@ -17,11 +17,13 @@ import { useGenerationStats } from "@/hooks/useGenerationStats";
 import { type SyncController, useSync } from "@/hooks/useSync";
 import { type StatusFilter, serializeOwnedIds } from "@/lib/collection";
 import { getActiveCollectionId, getCollectionState, getCollections } from "@/lib/collectionDb";
-import { importWithBackup, prepareImport } from "@/lib/collectionImport";
+import { type ImportMode, importWithBackup, prepareImport } from "@/lib/collectionImport";
 import type { PokemonTarget, WishlistKind } from "@/lib/collectionModel";
 import { buildCollectionExport, type CollectionExportV2 } from "@/lib/collectionTransfer";
 import { collectionView, targetKey } from "@/lib/collectionView";
 import { downloadBlob } from "@/lib/download";
+import { inviteFromHash } from "@/lib/invite";
+import { newId } from "@/lib/utils";
 import type { TcgCardDetail } from "@/types/tcgdex";
 
 interface PendingImportState extends PendingImport {
@@ -37,7 +39,8 @@ export default function App() {
   const [activeGen, setActiveGen] = useState("generation-i");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [invite] = useState(() => inviteFromHash(window.location.hash));
+  const [settingsOpen, setSettingsOpen] = useState(invite !== "");
   const [sharingOpen, setSharingOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImportState | null>(null);
   const [backupTotals, setBackupTotals] = useState({ pokemon: 0, cards: 0 });
@@ -82,6 +85,11 @@ export default function App() {
     refetch: refetchStats,
   } = useGenerationStats(view.ownedPokemon);
   const activeStat = stats.find((stat) => stat.name === activeGen);
+
+  useEffect(() => {
+    // the code is single use: do not leave it in the address bar or in a bookmark
+    if (invite) window.history.replaceState(null, "", window.location.pathname);
+  }, [invite]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -232,7 +240,8 @@ export default function App() {
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1024 * 1024) {
+    // a full backup of a large card collection is several MB and must stay restorable
+    if (file.size > 32 * 1024 * 1024) {
       toast.error(t("import_error"));
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
@@ -241,7 +250,7 @@ export default function App() {
     reader.onload = (event) => {
       try {
         const { document, legacy } = prepareImport(event.target?.result as string, {
-          id: crypto.randomUUID(),
+          id: newId(),
           name: t("collection_default_name"),
           order: 0,
         });
@@ -262,10 +271,10 @@ export default function App() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const confirmImport = async () => {
+  const confirmImport = async (mode: ImportMode) => {
     if (!pendingImport) return;
     try {
-      const result = await importWithBackup(pendingImport.document, {
+      const result = await importWithBackup(pendingImport.document, mode, {
         buildCurrentDocument: buildCurrentExport,
         download: downloadBlob,
         replaceAll,
@@ -320,7 +329,7 @@ export default function App() {
 
           <Header searchTerm={searchTerm} onSearchChange={setSearchTerm} />
 
-          <div className="flex flex-1 overflow-hidden">
+          <div className="relative flex flex-1 overflow-hidden">
             <Sidebar
               stats={stats}
               isLoading={statsLoading}
@@ -391,8 +400,9 @@ export default function App() {
           onExport={(format) => void handleExport(format)}
           onChooseFile={() => fileInputRef.current?.click()}
           pendingImport={pendingImport ? { ...pendingImport } : null}
-          onConfirmImport={() => void confirmImport()}
+          onConfirmImport={(mode) => void confirmImport(mode)}
           onCancelImport={() => setPendingImport(null)}
+          invite={invite}
           sync={sync}
         />
 

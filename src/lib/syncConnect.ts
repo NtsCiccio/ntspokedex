@@ -49,7 +49,8 @@ export function prepareConnectPlan(
       choice,
       localDocument: emptyDocument(),
       pending: [],
-      backup: "local",
+      // a new device has nothing to save: asking for an empty backup only blocks the sign-in
+      backup: hasLocalData(localDocument) ? "local" : null,
       replaceLocal: true,
     };
   }

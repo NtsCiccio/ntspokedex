@@ -201,9 +201,8 @@ describe("sync API", () => {
 
     const afterDelete = await sync(server.instance, admin.token, epoch, deleted.rev, [
       pokemonSet(collectionId, 1, true),
-    ]).catch((error: Error) => error);
-    expect(afterDelete).toBeInstanceOf(Error);
-    expect(String(afterDelete)).toContain("409");
+    ]);
+    expect(afterDelete.changes).toEqual([]);
   });
 
   it("tombstones live cards, wishlist items and pokemon when a collection is deleted", async () => {
@@ -448,6 +447,33 @@ describe("sync API", () => {
       collectionId: adminCollection,
       name: "Admin",
     });
+  });
+
+  it("drops offline edits to a collection deleted elsewhere instead of blocking the queue", async () => {
+    server = createTestServer();
+    const admin = await bootstrapAdmin(server.instance);
+    const epoch = await infoEpoch(server.instance);
+    const deleted = crypto.randomUUID();
+    const kept = crypto.randomUUID();
+    await sync(server.instance, admin.token, epoch, 0, [
+      collectionUpsert(deleted, "Deleted", 0),
+      collectionUpsert(kept, "Kept", 1),
+    ]);
+    await sync(server.instance, admin.token, epoch, 0, [
+      { id: mutationId(), type: "collection.delete", collectionId: deleted },
+    ]);
+
+    const result = await sync(server.instance, admin.token, epoch, 0, [
+      pokemonSet(deleted, 1, true),
+      cardSet(deleted, "sv1-1", 1),
+      wishlistSet(deleted, "pokemon", "pokemon:1", true),
+      // unknown after restoring a backup older than the collection
+      pokemonSet(crypto.randomUUID(), 2, true),
+      pokemonSet(kept, 4, true),
+    ]);
+    expect(byType(result.changes, "pokemon").map((change) => change.collectionId)).toEqual([kept]);
+    expect(byType(result.changes, "card")).toEqual([]);
+    expect(byType(result.changes, "wishlist")).toEqual([]);
   });
 
   it("cleans old mutation ids but keeps tombstones", async () => {

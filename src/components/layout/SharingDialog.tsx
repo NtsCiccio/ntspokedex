@@ -1,8 +1,9 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import type { SyncController } from "@/hooks/useSync";
 import type { Collection } from "@/lib/collectionModel";
 import {
@@ -28,15 +29,8 @@ interface Props {
   sync: SyncController;
 }
 
-function pokemonLabel(entry: { dexId: number; form: string; shiny: boolean }, shinyLabel: string) {
-  const parts = [`#${entry.dexId}`];
-  if (entry.form) parts.push(entry.form);
-  if (entry.shiny) parts.push(shinyLabel);
-  return parts.join(" Â· ");
-}
-
 export function SharingDialog({ open, onOpenChange, activeCollection, collections, sync }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const baseUrl = sync.state.serverUrl;
   const token = sync.state.token;
   const signedIn = Boolean(sync.state.user && baseUrl && token);
@@ -151,7 +145,16 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
   const otherOwnCollections = collections.filter(
     (collection) => collection.id !== activeCollection?.id,
   );
-  const shinyLabel = t("shiny");
+  const speciesName = useSpeciesNames(
+    i18n.language.startsWith("en") ? "en" : "it",
+    viewing !== null || comparison !== null,
+  );
+  const pokemonLabel = (entry: { dexId: number; form: string; shiny: boolean }) =>
+    [speciesName(entry.dexId), entry.form, entry.shiny && t("shiny")].filter(Boolean).join(" · ");
+  const cardLabel = (card: { cardId: string; variant: string; dexIds: number[] }) =>
+    [card.dexIds.map(speciesName).join(" & "), card.cardId, card.variant]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -193,7 +196,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
                       key={`${entry.dexId}:${entry.form}:${entry.shiny ? 1 : 0}`}
                       className="rounded bg-muted px-1.5 py-0.5 text-xs"
                     >
-                      {pokemonLabel(entry, shinyLabel)}
+                      {pokemonLabel(entry)}
                     </span>
                   ))}
                 </div>
@@ -210,8 +213,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
                       key={`${card.cardId}:${card.variant}:${card.language}:${card.condition}`}
                       className="text-xs"
                     >
-                      {card.cardId}
-                      {card.variant ? ` Â· ${card.variant}` : ""} Ã—{card.quantity}
+                      {cardLabel(card)} ×{card.quantity}
                     </p>
                   ))}
                 </div>
@@ -251,9 +253,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
               </p>
               {comparison.pokemon.missing.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {comparison.pokemon.missing
-                    .map((entry) => pokemonLabel(entry, shinyLabel))
-                    .join(", ")}
+                  {comparison.pokemon.missing.map((entry) => pokemonLabel(entry)).join(", ")}
                 </p>
               )}
               <p className="mt-1 text-xs">
@@ -261,9 +261,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
               </p>
               {comparison.pokemon.extra.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {comparison.pokemon.extra
-                    .map((entry) => pokemonLabel(entry, shinyLabel))
-                    .join(", ")}
+                  {comparison.pokemon.extra.map((entry) => pokemonLabel(entry)).join(", ")}
                 </p>
               )}
               <p className="mt-1 text-xs">
@@ -280,8 +278,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
               </p>
               {comparison.cards.missing.map((card) => (
                 <p key={`missing:${card.cardId}:${card.variant}`} className="mt-1 text-xs">
-                  {card.cardId}
-                  {card.variant ? ` Â· ${card.variant}` : ""} Ã—{card.other}
+                  {cardLabel(card)} ×{card.other}
                   {card.otherDuplicate && (
                     <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px]">
                       {t("sharing_duplicate")}
@@ -294,8 +291,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
               </p>
               {comparison.cards.extra.map((card) => (
                 <p key={`extra:${card.cardId}:${card.variant}`} className="mt-1 text-xs">
-                  {card.cardId}
-                  {card.variant ? ` Â· ${card.variant}` : ""} Ã—{card.mine}
+                  {cardLabel(card)} ×{card.mine}
                   {card.mineDuplicate && (
                     <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px]">
                       {t("sharing_duplicate")}
@@ -308,8 +304,7 @@ export function SharingDialog({ open, onOpenChange, activeCollection, collection
               </p>
               {comparison.cards.common.map((card) => (
                 <p key={`common:${card.cardId}:${card.variant}`} className="mt-1 text-xs">
-                  {card.cardId}
-                  {card.variant ? ` Â· ${card.variant}` : ""} Â·{" "}
+                  {cardLabel(card)} ·{" "}
                   {t("sharing_compare_card_quantities", { mine: card.mine, other: card.other })}
                   {card.mineDuplicate && (
                     <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px]">

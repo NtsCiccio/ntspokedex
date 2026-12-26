@@ -64,22 +64,6 @@ export function parseCollection(text: string): CollectionData {
   return { pokemon: sanitizeIds(pokemon), cards: sanitizeCards(cards) };
 }
 
-export function serializeCollection(
-  pokemon: number[],
-  cards: string[],
-  format: ExportFormat,
-): string {
-  if (format === "csv") return serializeOwnedIds(pokemon, "csv");
-  return JSON.stringify(
-    {
-      pokemon: [...pokemon].sort((a, b) => a - b),
-      cards: [...new Set(cards)].sort(),
-    },
-    null,
-    2,
-  );
-}
-
 const CARD_SEPARATOR = "|";
 
 export function variantKey(cardId: string, variant: string): string {
@@ -96,51 +80,6 @@ export function cardIsOwned(ownedCards: Set<string>, cardId: string): boolean {
 
 export function variantIsOwned(ownedCards: Set<string>, cardId: string, variant: string): boolean {
   return ownedCards.has(variantKey(cardId, variant));
-}
-
-// unmarking the card also drops its variants: owning a variant without the card is impossible
-export function toggleCardOwned(ownedCards: Set<string>, cardId: string): Set<string> {
-  const next = new Set(ownedCards);
-  const prefix = `${cardId}${CARD_SEPARATOR}`;
-  if (cardIsOwned(ownedCards, cardId)) {
-    next.delete(cardId);
-    for (const key of ownedCards) if (key.startsWith(prefix)) next.delete(key);
-  } else {
-    next.add(cardId);
-  }
-  return next;
-}
-
-export function toggleVariantOwned(
-  ownedCards: Set<string>,
-  cardId: string,
-  variant: string,
-): Set<string> {
-  const next = new Set(ownedCards);
-  const key = variantKey(cardId, variant);
-  if (next.has(key)) next.delete(key);
-  else next.add(key);
-  return next;
-}
-
-// a Pokémon stays owned while at least one of its prints is owned
-export function ownsAnyCard(ownedCards: Set<string>, cardIds: string[]): boolean {
-  return cardIds.some((cardId) => cardIsOwned(ownedCards, cardId));
-}
-
-// Removing a Pokémon from the collection must also drop its prints. The index maps
-// each stored card id to the dex number it belongs to, since card ids are set-local.
-export function clearCardsForDex(
-  ownedCards: Set<string>,
-  dexOfCard: Record<string, number>,
-  dexId: number,
-): Set<string> {
-  const next = new Set<string>();
-  for (const key of ownedCards) {
-    const cardId = key.split(CARD_SEPARATOR)[0];
-    if (dexOfCard[cardId] !== dexId) next.add(key);
-  }
-  return next;
 }
 
 export function parseCardDex(text: string): Record<string, number> {

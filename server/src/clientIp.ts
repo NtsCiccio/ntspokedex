@@ -1,3 +1,5 @@
+import { isIPv6 } from "node:net";
+
 function normalizeAddress(address: string): string {
   const trimmed = address.trim();
   if (trimmed.startsWith("::ffff:")) return trimmed.slice("::ffff:".length);
@@ -39,17 +41,38 @@ export function isTrustedProxy(remoteAddress: string, trustedProxies: string[]):
   });
 }
 
-// Forwarded headers are only meaningful when the direct peer is a configured proxy.
+// Forwarded headers are only meaningful when the direct peer is a configured proxy. Proxies append
+// to X-Forwarded-For, so anything left of the last untrusted hop was written by the client itself.
 export function getClientIp(
   headers: Headers,
   remoteAddress: string | undefined,
   trustedProxies: string[],
 ): string {
-  if (remoteAddress && isTrustedProxy(remoteAddress, trustedProxies)) {
-    const forwarded = headers.get("x-forwarded-for");
-    const first = forwarded?.split(",")[0]?.trim();
-    if (first) return normalizeAddress(first);
+  if (!remoteAddress) return "unknown";
+  if (isTrustedProxy(remoteAddress, trustedProxies)) {
+    const hops = (headers.get("x-forwarded-for") ?? "")
+      .split(",")
+      .map(normalizeAddress)
+      .filter((hop) => hop.length > 0)
+      .reverse();
+    const client = hops.find((hop) => !isTrustedProxy(hop, trustedProxies)) ?? hops.at(-1);
+    if (client) return client;
   }
-  if (remoteAddress) return normalizeAddress(remoteAddress);
-  return "unknown";
+  return normalizeAddress(remoteAddress);
+}
+
+// An IPv6 customer owns at least a /64: limiting single addresses would let one client use billions.
+export function rateLimitAddress(ip: string): string {
+  if (!isIPv6(ip)) return ip;
+  const [head, tail] = ip.split("%")[0].split("::");
+  const groups = head === "" ? [] : head.split(":");
+  if (tail !== undefined) {
+    const last = tail === "" ? [] : tail.split(":");
+    while (groups.length + last.length < 8) groups.push("0");
+    groups.push(...last);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16))
+    .join(":")}::/64`;
 }

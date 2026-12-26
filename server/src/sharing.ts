@@ -61,6 +61,7 @@ export interface CardCompareEntry {
   other: number;
   mineDuplicate: boolean;
   otherDuplicate: boolean;
+  dexIds: number[];
 }
 
 export interface CompareResult {
@@ -78,6 +79,13 @@ export interface CompareResult {
   };
 }
 
+const memberColumns = {
+  id: user.id,
+  username: user.username,
+  displayUsername: user.displayUsername,
+  name: user.name,
+};
+
 function memberInfo(row: {
   id: string;
   username: string | null;
@@ -94,14 +102,9 @@ function memberInfo(row: {
 
 export function listMembers(db: AppDb, currentUserId: string): MemberInfo[] {
   return db
-    .select({
-      id: user.id,
-      username: user.username,
-      displayUsername: user.displayUsername,
-      name: user.name,
-    })
+    .select(memberColumns)
     .from(user)
-    .where(and(eq(user.disabled, false)))
+    .where(eq(user.disabled, false))
     .orderBy(asc(user.username))
     .all()
     .filter((row) => row.id !== currentUserId)
@@ -144,10 +147,7 @@ export function listCollectionShares(
     .select({
       userId: collectionShares.userId,
       createdAt: collectionShares.createdAt,
-      id: user.id,
-      username: user.username,
-      displayUsername: user.displayUsername,
-      name: user.name,
+      ...memberColumns,
     })
     .from(collectionShares)
     .innerJoin(user, eq(collectionShares.userId, user.id))
@@ -216,10 +216,7 @@ export function listSharedCollections(db: AppDb, viewerId: string): SharedCollec
       sortOrder: collections.sortOrder,
       updatedAt: collections.updatedAt,
       sharedAt: collectionShares.createdAt,
-      ownerId: user.id,
-      ownerUsername: user.username,
-      ownerDisplayUsername: user.displayUsername,
-      ownerName: user.name,
+      owner: memberColumns,
     })
     .from(collectionShares)
     .innerJoin(collections, eq(collectionShares.collectionId, collections.id))
@@ -233,40 +230,38 @@ export function listSharedCollections(db: AppDb, viewerId: string): SharedCollec
       sortOrder: row.sortOrder,
       updatedAt: row.updatedAt,
       sharedAt: row.sharedAt,
-      owner: memberInfo({
-        id: row.ownerId,
-        username: row.ownerUsername,
-        displayUsername: row.ownerDisplayUsername,
-        name: row.ownerName,
-      }),
+      owner: memberInfo(row.owner),
     }));
 }
 
-function findAccessibleCollection(db: AppDb, viewerId: string, collectionId: string) {
+function findCollection(db: AppDb, collectionId: string) {
   const row = db
-    .select({
-      collection: collections,
-      ownerId: user.id,
-      ownerUsername: user.username,
-      ownerDisplayUsername: user.displayUsername,
-      ownerName: user.name,
-    })
+    .select({ collection: collections, owner: memberColumns })
     .from(collections)
     .innerJoin(user, eq(collections.userId, user.id))
     .where(and(eq(collections.id, collectionId), isNull(collections.deletedAt)))
     .get();
   if (!row) throw new ApiError(404, "collection_not_found", "Collection not found");
-  if (row.collection.userId !== viewerId) {
-    const share = db
-      .select()
-      .from(collectionShares)
-      .where(
-        and(eq(collectionShares.collectionId, collectionId), eq(collectionShares.userId, viewerId)),
-      )
-      .get();
-    if (!share) throw new ApiError(404, "collection_not_found", "Collection not found");
-  }
   return row;
+}
+
+function findSharedCollection(db: AppDb, viewerId: string, collectionId: string) {
+  const share = db
+    .select()
+    .from(collectionShares)
+    .where(
+      and(eq(collectionShares.collectionId, collectionId), eq(collectionShares.userId, viewerId)),
+    )
+    .get();
+  if (!share) throw new ApiError(404, "collection_not_found", "Collection not found");
+  return findCollection(db, collectionId);
+}
+
+function findAccessibleCollection(db: AppDb, viewerId: string, collectionId: string) {
+  const row = findCollection(db, collectionId);
+  return row.collection.userId === viewerId
+    ? row
+    : findSharedCollection(db, viewerId, collectionId);
 }
 
 function readCollectionEntries(db: AppDb, collectionId: string) {
@@ -301,26 +296,7 @@ export function getSharedCollection(
   viewerId: string,
   collectionId: string,
 ): SharedCollectionContents {
-  const row = db
-    .select({
-      collection: collections,
-      ownerId: user.id,
-      ownerUsername: user.username,
-      ownerDisplayUsername: user.displayUsername,
-      ownerName: user.name,
-    })
-    .from(collectionShares)
-    .innerJoin(collections, eq(collectionShares.collectionId, collections.id))
-    .innerJoin(user, eq(collections.userId, user.id))
-    .where(
-      and(
-        eq(collectionShares.collectionId, collectionId),
-        eq(collectionShares.userId, viewerId),
-        isNull(collections.deletedAt),
-      ),
-    )
-    .get();
-  if (!row) throw new ApiError(404, "collection_not_found", "Collection not found");
+  const row = findSharedCollection(db, viewerId, collectionId);
   const entries = readCollectionEntries(db, collectionId);
   const wishlist = db
     .select({ kind: wishlistEntries.kind, itemKey: wishlistEntries.itemKey })
@@ -331,12 +307,7 @@ export function getSharedCollection(
   return {
     id: row.collection.id,
     name: row.collection.name,
-    owner: memberInfo({
-      id: row.ownerId,
-      username: row.ownerUsername,
-      displayUsername: row.ownerDisplayUsername,
-      name: row.ownerName,
-    }),
+    owner: memberInfo(row.owner),
     updatedAt: row.collection.updatedAt,
     pokemon: entries.pokemon,
     cards: entries.cards.map((card) => ({
@@ -351,16 +322,21 @@ function pokemonKey(entry: PokemonCompareEntry): string {
   return `${entry.dexId}:${entry.form}:${entry.shiny ? 1 : 0}`;
 }
 
-function aggregateCards(
-  rows: { cardId: string; variant: string; quantity: number }[],
-): Map<string, { cardId: string; variant: string; quantity: number }> {
-  const totals = new Map<string, { cardId: string; variant: string; quantity: number }>();
-  for (const row of rows) {
-    if (row.quantity <= 0) continue;
-    const key = `${row.cardId}\u0000${row.variant}`;
+interface CardTotal {
+  cardId: string;
+  variant: string;
+  quantity: number;
+  dexIds: string;
+}
+
+function aggregateCards(rows: CardTotal[]): Map<string, CardTotal> {
+  const totals = new Map<string, CardTotal>();
+  for (const { cardId, variant, quantity, dexIds } of rows) {
+    if (quantity <= 0) continue;
+    const key = `${cardId}\u0000${variant}`;
     const existing = totals.get(key);
-    if (existing) existing.quantity += row.quantity;
-    else totals.set(key, { cardId: row.cardId, variant: row.variant, quantity: row.quantity });
+    if (existing) existing.quantity += quantity;
+    else totals.set(key, { cardId, variant, quantity, dexIds });
   }
   return totals;
 }
@@ -370,6 +346,7 @@ function cardCompareEntry(
   variant: string,
   mine: number,
   other: number,
+  dexIds: number[],
 ): CardCompareEntry {
   return {
     cardId,
@@ -378,6 +355,7 @@ function cardCompareEntry(
     other,
     mineDuplicate: mine >= 2,
     otherDuplicate: other >= 2,
+    dexIds,
   };
 }
 
@@ -421,7 +399,13 @@ export function compareCollections(
     const variant = mineCard?.variant ?? otherCard?.variant ?? "";
     const mineQuantity = mineCard?.quantity ?? 0;
     const otherQuantity = otherCard?.quantity ?? 0;
-    const entry = cardCompareEntry(cardId, variant, mineQuantity, otherQuantity);
+    const entry = cardCompareEntry(
+      cardId,
+      variant,
+      mineQuantity,
+      otherQuantity,
+      JSON.parse(mineCard?.dexIds ?? otherCard?.dexIds ?? "[]") as number[],
+    );
     if (mineQuantity === 0) cards.missing.push(entry);
     else if (otherQuantity === 0) cards.extra.push(entry);
     else cards.common.push(entry);
@@ -432,12 +416,7 @@ export function compareCollections(
     other: {
       id: other.collection.id,
       name: other.collection.name,
-      owner: memberInfo({
-        id: other.ownerId,
-        username: other.ownerUsername,
-        displayUsername: other.ownerDisplayUsername,
-        name: other.ownerName,
-      }),
+      owner: memberInfo(other.owner),
       shared: other.collection.userId !== viewerId,
     },
     pokemon,

@@ -99,6 +99,17 @@
     scrollbar-color: var(--border) transparent;
     scrollbar-width: thin;
   }
+  /* touch targets: covers tablets and landscape phones, which are wider than max-sm */
+  @media (pointer: coarse) {
+    [data-slot="button"],
+    [data-slot="input"],
+    button[data-slot$="-trigger"],
+    button[data-slot$="-close"],
+    [data-slot="dropdown-menu-item"] {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+    }
+  }
   ::selection {
     background: oklch(0.56 0.2 27 / 0.45);
   }

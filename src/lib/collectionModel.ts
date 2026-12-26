@@ -62,22 +62,32 @@ export function pokemonEntryKey(entry: PokemonEntry): string {
   return entryKey([entry.collectionId, entry.dexId, entry.form, entry.shiny]);
 }
 
-function cardIdentityKey(collectionId: string, identity: CardIdentity): string {
-  return entryKey([
-    collectionId,
-    identity.cardId,
-    identity.variant,
-    identity.language,
-    identity.condition,
-  ]);
-}
-
 export function cardEntryKey(entry: CardEntry): string {
-  return cardIdentityKey(entry.collectionId, entry);
+  return entryKey([
+    entry.collectionId,
+    entry.cardId,
+    entry.variant,
+    entry.language,
+    entry.condition,
+  ]);
 }
 
 export function wishlistEntryKey(entry: WishlistEntry): string {
   return entryKey([entry.collectionId, entry.kind, entry.itemKey]);
+}
+
+// Compared field by field: building a key per entry made large collections quadratic in strings.
+export function sameCard(left: CardIdentity, right: CardIdentity): boolean {
+  return (
+    left.cardId === right.cardId &&
+    left.variant === right.variant &&
+    left.language === right.language &&
+    left.condition === right.condition
+  );
+}
+
+export function samePokemon(left: PokemonTarget, right: PokemonTarget): boolean {
+  return left.dexId === right.dexId && left.form === right.form && left.shiny === right.shiny;
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -93,15 +103,12 @@ function withBasePokemon(
   collectionId: string,
   dexIds: number[],
 ): PokemonEntry[] {
-  const keys = new Set(pokemon.map(pokemonEntryKey));
-  const additions: PokemonEntry[] = [];
-  for (const dexId of new Set(dexIds)) {
-    const entry: PokemonEntry = { collectionId, dexId, form: "", shiny: false };
-    const key = pokemonEntryKey(entry);
-    if (keys.has(key)) continue;
-    keys.add(key);
-    additions.push(entry);
-  }
+  const additions = [...new Set(dexIds)]
+    .map((dexId): PokemonEntry => ({ collectionId, dexId, form: "", shiny: false }))
+    .filter(
+      (entry) =>
+        !pokemon.some((item) => item.collectionId === collectionId && samePokemon(item, entry)),
+    );
   return additions.length === 0 ? pokemon : [...pokemon, ...additions];
 }
 
@@ -138,8 +145,9 @@ export function applyPokemonOwned(
 ): CollectionState {
   if (!isPositiveInteger(target.dexId)) throw new Error("invalid dex id");
   const entry: PokemonEntry = { collectionId, ...target };
-  const key = pokemonEntryKey(entry);
-  const existing = state.pokemon.find((item) => pokemonEntryKey(item) === key);
+  const existing = state.pokemon.find(
+    (item) => item.collectionId === collectionId && samePokemon(item, entry),
+  );
 
   if (owned) {
     if (existing) return state;
@@ -147,7 +155,7 @@ export function applyPokemonOwned(
   }
   if (!existing) return state;
 
-  const pokemon = state.pokemon.filter((item) => pokemonEntryKey(item) !== key);
+  const pokemon = state.pokemon.filter((item) => item !== existing);
   // Only the standard Pokémon owns printings; shiny/forms are separate flags.
   if (target.form !== "" || target.shiny) return { ...state, pokemon };
 
@@ -179,12 +187,13 @@ export function applyCardQuantity(
     language: card.language,
     condition: card.condition,
   };
-  const key = cardIdentityKey(collectionId, identity);
-  const existing = state.cards.find((item) => cardEntryKey(item) === key);
+  const existing = state.cards.find(
+    (item) => item.collectionId === collectionId && sameCard(item, identity),
+  );
 
   if (quantity === 0) {
     if (!existing) return state;
-    const cards = state.cards.filter((item) => cardEntryKey(item) !== key);
+    const cards = state.cards.filter((item) => item !== existing);
     return {
       ...state,
       cards,
@@ -200,10 +209,19 @@ export function applyCardQuantity(
     dexIds,
     dexIdsIncomplete: card.dexIdsIncomplete ?? existing?.dexIdsIncomplete ?? false,
   };
-  const cards = existing
-    ? state.cards.map((item) => (cardEntryKey(item) === key ? next : item))
-    : [...state.cards, next];
   let pokemon = withBasePokemon(state.pokemon, collectionId, dexIds);
+  // sync re-applies its whole queue after every page, and most of it is already there
+  if (
+    pokemon === state.pokemon &&
+    existing?.quantity === quantity &&
+    existing.dexIdsIncomplete === next.dexIdsIncomplete &&
+    existing.dexIds.join() === dexIds.join()
+  ) {
+    return state;
+  }
+  const cards = existing
+    ? state.cards.map((item) => (item === existing ? next : item))
+    : [...state.cards, next];
   if (existing) {
     const dropped = existing.dexIds.filter((dexId) => !dexIds.includes(dexId));
     if (dropped.length > 0) pokemon = unmarkWithoutCards(pokemon, cards, collectionId, dropped);
@@ -217,8 +235,9 @@ export function applyCardDexIds(
   identity: CardIdentity,
   dexIds: number[],
 ): CollectionState {
-  const key = cardIdentityKey(collectionId, identity);
-  const existing = state.cards.find((item) => cardEntryKey(item) === key);
+  const existing = state.cards.find(
+    (item) => item.collectionId === collectionId && sameCard(item, identity),
+  );
   if (!existing) return state;
 
   const normalized = normalizeDexIds(dexIds);
@@ -227,7 +246,7 @@ export function applyCardDexIds(
     dexIds: normalized,
     dexIdsIncomplete: normalized.length === 0 ? existing.dexIdsIncomplete : false,
   };
-  const cards = state.cards.map((item) => (cardEntryKey(item) === key ? next : item));
+  const cards = state.cards.map((item) => (item === existing ? next : item));
   let pokemon = withBasePokemon(state.pokemon, collectionId, normalized);
   const dropped = existing.dexIds.filter((dexId) => !normalized.includes(dexId));
   if (dropped.length > 0) pokemon = unmarkWithoutCards(pokemon, cards, collectionId, dropped);

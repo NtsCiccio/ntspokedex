@@ -19,17 +19,17 @@ If you do not want to install Tailscale on every device, use the
 In a directory on the server, copy [docker-compose.yml](docker-compose.yml) and create `.env`:
 
 ```bash
-cat > .env <<'EOF'
+cat > .env <<EOF
+POKEDEX_VERSION=X.Y.Z
 PUBLIC_URL=https://pokedex.<tailnet>.ts.net
-BETTER_AUTH_SECRET=replace-with-a-long-random-string
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 TRUSTED_PROXIES=172.16.0.0/12
 GROUP_NAME=My Pokédex
 EOF
 ```
 
-Replace `pokedex.<tailnet>.ts.net` with your real Tailscale hostname and generate
-`BETTER_AUTH_SECRET` with `openssl rand -hex 32`. Set the image version in `docker-compose.yml`,
-then run:
+Replace `pokedex.<tailnet>.ts.net` with your real Tailscale hostname and `X.Y.Z` with the server
+release to run, then:
 
 ```bash
 docker compose up -d

@@ -16,11 +16,10 @@ image. Older tags are not maintained.
   in SQLite on a volume. The server administrator can read everything. There is no end-to-end
   encryption. Protect the host, the `/data` volume and backups.
 - **Network:** clients require HTTPS with a valid certificate (HTTP is allowed only for localhost
-  development). The container speaks HTTP only to a reverse proxy; publish it on `127.0.0.1` and
+  development, or in the browser when the administrator sets `ALLOW_HTTP=true` for a private network). The container speaks HTTP only to a reverse proxy; publish it on `127.0.0.1` and
   let the proxy terminate TLS.
-- **Accounts:** invite-only by default; passwords are hashed; session tokens are stored hashed;
-  optional OIDC uses PKCE, state and ID token verification, and one-time short-lived desktop/APK
-  handoff flows; users and admins can revoke sessions; disabling a user revokes all their sessions.
+- **Accounts:** invite-only by default; passwords are hashed; session tokens are
+  signed with the server secret; users and admins can revoke sessions; disabling a user revokes all their sessions.
 - **Tokens and cookies:** the app stores the server session token in its local app storage; the
   PWA uses a secure HTTP-only same-site cookie. Sessions are sent as `Authorization: Bearer` or
   cookie. Never share a session token or copy a browser profile.
@@ -31,7 +30,7 @@ image. Older tags are not maintained.
   be written by the recipient.
 - **Admin responsibilities:** choose a strong admin password, keep registration invite-only unless
   intended, keep the server and reverse proxy updated, set `TRUSTED_PROXIES` only to real proxy
-  addresses, keep `BETTER_AUTH_SECRET` and the OIDC client secret secret and stable, and
+  addresses, keep `BETTER_AUTH_SECRET` secret and stable, and
   protect/rotate backups. Admin backups and the database itself are not encrypted by the server.
 
 ## Deployment checklist

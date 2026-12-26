@@ -52,14 +52,9 @@ function makeSync(): SyncController {
     connect: null,
     serverInfo: null,
     sessions: [],
-    oidc: null,
-    oidcPending: false,
     error: null,
     checkServer: vi.fn().mockResolvedValue(null),
-    loadOidcConfig: vi.fn().mockResolvedValue(undefined),
     login: vi.fn().mockResolvedValue(undefined),
-    loginWithOidc: vi.fn().mockResolvedValue(undefined),
-    cancelOidc: vi.fn(),
     register: vi.fn().mockResolvedValue(undefined),
     confirmConnect: vi.fn().mockResolvedValue(undefined),
     cancelConnect: vi.fn().mockResolvedValue(undefined),
@@ -77,7 +72,6 @@ const member = {
   username: "member",
   displayUsername: "member",
   name: "Member",
-  email: null,
   role: "member" as const,
   disabled: false,
   createdAt: "2026-12-24T10:00:00.000Z",
@@ -88,8 +82,6 @@ const settings = {
   groupName: "Gruppo",
   openRegistration: false,
   backupRetention: 14,
-  smtpConfigured: false,
-  oidcConfigured: false,
 };
 
 beforeEach(() => {
@@ -155,6 +147,7 @@ describe("AdminPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Crea invito" }));
     await waitFor(() => expect(screen.getByText("invite-token")).toBeTruthy());
+    expect(screen.getByText("https://pokedex.example.com/#invite=invite-token")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Revoca" }));
     await waitFor(() =>

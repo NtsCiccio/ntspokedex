@@ -241,8 +241,8 @@ describe("fetchPokemonDetail", () => {
       height: 1.9,
       weight: 120.5,
       stats: [
-        { name: "HP", value: 95 },
-        { name: "SPECIAL ATTACK", value: 95 },
+        { name: "hp", value: 95 },
+        { name: "special-attack", value: 95 },
       ],
     });
   });

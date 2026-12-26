@@ -7,6 +7,9 @@ if (!backupPath) {
   process.exit(1);
 }
 
+// like the server: the restored database and the safety copy hold password hashes
+process.umask(0o077);
+
 const config = loadConfig();
 const result = restoreBackup({
   backupPath,

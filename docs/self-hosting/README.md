@@ -9,7 +9,7 @@ comparison and the browser PWA.
 Any setup that satisfies this contract is supported:
 
 1. A Docker host (`linux/amd64` or `linux/arm64`) with a persistent volume.
-2. An HTTPS hostname with a publicly trusted certificate, at the root of the hostname (no
+2. An HTTPS hostname (or [plain HTTP on a home network](configuration.md#http-on-a-home-network)) with a publicly trusted certificate, at the root of the hostname (no
    sub-path).
 3. A reverse proxy that forwards to the container, preserves `Host` and sets `X-Forwarded-For` and
    `X-Forwarded-Proto`.
@@ -17,7 +17,8 @@ Any setup that satisfies this contract is supported:
 5. Client devices can reach that hostname (Internet, LAN or VPN; the server does not care).
 
 The container speaks HTTP only to the reverse proxy. It never terminates TLS itself. Data lives
-in SQLite on one volume (`/data` by default): the database, backups and nothing else.
+on one volume (`/data` by default): the SQLite database, its backups and a disposable copy of Pokémon
+data and images.
 
 ```
 PWA (browser, same origin) ─┐
@@ -28,8 +29,11 @@ Desktop / Android app sync ─┼─ HTTPS ─ Reverse proxy ─ HTTP ─ Contai
 
 ## Choose your setup
 
-- **Recommended:** [Caddy + Tailscale](caddy-tailscale.md) — automatic HTTPS for a private
+- **Public domain, simplest:** [docker-compose.caddy.yml](docker-compose.caddy.yml) — server and
+  HTTPS in one file, see the [quick start](#quick-start).
+- **Private, recommended for family and friends:** [Caddy + Tailscale](caddy-tailscale.md) — automatic HTTPS for a private
   tailnet hostname, nothing exposed to the Internet. Every device, PWA included, needs Tailscale.
+- **Home network without a domain:** [plain HTTP](configuration.md#http-on-a-home-network), browser only.
 - **Other proxies or a public server:** [Nginx, Traefik and public exposure](other-proxies.md).
 - **Every setting:** [configuration.md](configuration.md).
 - **Day-to-day tasks:** [operations.md](operations.md) — first admin, invites, upgrades,
@@ -38,34 +42,50 @@ Desktop / Android app sync ─┼─ HTTPS ─ Reverse proxy ─ HTTP ─ Contai
 
 ## Quick start
 
-You need Docker with the Compose plugin and a reverse proxy with HTTPS already configured for
-your hostname.
+You need Docker with the Compose plugin. Pick **A** if nothing else uses ports 80 and 443 on the
+host, **B** if you already run a reverse proxy.
 
-1. Create a directory for the deployment and copy
-   [docker-compose.yml](docker-compose.yml) into it.
-2. Create the environment file next to it:
+1. Create an empty directory and save one of these files in it as `docker-compose.yml`:
+   - **A.** [docker-compose.caddy.yml](docker-compose.caddy.yml): server plus Caddy, which requests
+     and renews the HTTPS certificate. The domain must point to the host and ports 80 and 443 must
+     be reachable from the Internet.
+   - **B.** [docker-compose.yml](docker-compose.yml): server only, on `127.0.0.1:3000`.
+2. Create `.env` next to it. `POKEDEX_VERSION` is a server release from the
+   [changelog](../../server/CHANGELOG.md):
 
    ```bash
-   cat > .env <<'EOF'
+   # A
+   cat > .env <<EOF
+   POKEDEX_VERSION=X.Y.Z
+   POKEDEX_DOMAIN=pokedex.example.com
+   BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+   GROUP_NAME=My Pokédex
+   EOF
+   ```
+
+   ```bash
+   # B
+   cat > .env <<EOF
+   POKEDEX_VERSION=X.Y.Z
    PUBLIC_URL=https://pokedex.example.com
-   BETTER_AUTH_SECRET=replace-with-a-long-random-string
+   BETTER_AUTH_SECRET=$(openssl rand -hex 32)
    TRUSTED_PROXIES=172.16.0.0/12
    GROUP_NAME=My Pokédex
    EOF
    ```
 
-   Generate the secret with `openssl rand -hex 32` (or any password manager). Keep it private and
-   stable: changing it invalidates all sessions. Set `TRUSTED_PROXIES` to the source address of
-   your reverse proxy (see [configuration.md](configuration.md)); `172.16.0.0/12` covers the
-   default Docker bridge network.
-3. Replace `X.Y.Z` in `docker-compose.yml` with the server release version you want to run.
+   The secret is generated for you. Keep it private and stable: changing it signs everyone out. In
+   **B**, `TRUSTED_PROXIES` is the source address of your proxy; `172.16.0.0/12` covers the default
+   Docker bridge network (see [configuration.md](configuration.md)).
+3. Protect the file: `chmod 600 .env`.
 4. Start it:
 
    ```bash
    docker compose up -d
    ```
 
-5. Point your reverse proxy at `http://127.0.0.1:3000` and open `PUBLIC_URL` in a browser.
+5. **B only:** point your reverse proxy at `http://127.0.0.1:3000`
+   ([examples](other-proxies.md)).
 6. Read the first-start setup code from the logs:
 
    ```bash
@@ -74,15 +94,30 @@ your hostname.
 
    Look for `First admin setup code: ...`, open `PUBLIC_URL/setup` and create the first admin
    account. The code is valid only until the first admin exists.
+
+   ![The first admin setup page](../screenshots/setup.jpg)
+
 7. Sign in from the PWA at `PUBLIC_URL` or from the desktop/Android app in **Settings → Server &
    account**. In the PWA the server URL is already the page origin; only username and password
    are needed.
-8. In **Settings → Administration**, create an invite code for each person who should use the
-   server. Registration is invite-only unless you enable open registration.
+8. In **Settings → Administration**, create an invite for each person who should use the
+   server and send them the link. Registration is invite-only unless you enable open registration.
+
+   ![Users, invites and backups in the administration panel](../screenshots/admin.jpg)
+
+### Build the image yourself
+
+To run a version that is not published, build it from the repository and use its tag:
+
+```bash
+docker build -t ghcr.io/ntsciccio/ntspokedex-server:local .
+```
+
+Then set `POKEDEX_VERSION=local` in `.env`.
 
 ## Updating
 
-Pull the new image tag and recreate the container:
+Change `POKEDEX_VERSION` in `.env`, then pull and recreate the container:
 
 ```bash
 docker compose pull
@@ -96,6 +131,7 @@ migration fails, the server stops instead of starting on a broken database. See
 ## What the server stores
 
 The server stores accounts, collections, wishlists and shares in SQLite, plus backup snapshots on
-the same volume. It stores no sprites or card images. There is no end-to-end encryption: the server
+the same volume. It also keeps a copy of public Pokémon data, card prices and images, see
+[configuration.md](configuration.md#pokémon-data-cards-and-prices). There is no end-to-end encryption: the server
 administrator can read the database, as documented in [security.md](security.md). Keep the volume
 and its backups private.

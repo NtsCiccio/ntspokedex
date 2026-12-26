@@ -41,23 +41,26 @@ need a connection. Your collection always works offline.
   mark one by one, card quantities, an optional wishlist and an indicative price in euro.
 - **Finish a generation** — one button marks every missing Pokémon; another downloads the missing
   list as numbered `.txt` or `.csv` with number and name, already in your interface language.
-- **Back up your data** — **Settings → Data & backup** exports everything (all collections) as JSON
-  or the active collection's Pokémon alone as CSV, and imports a file back with preview and
-  confirmation. Old JSON and CSV exports are imported too.
+- **Back up your data** — **Settings → Data** exports everything (all collections) as JSON
+  or the active collection's Pokémon alone as CSV, and imports a file back, merging it with what
+  you have or replacing it. Old JSON and CSV exports are imported too.
 - **Sync, share and use it in the browser** — connect the optional self-hosted server to sync
   devices, share a collection read-only with chosen people, compare collections and install it as a
   PWA.
 - **Switch language** — Italian and English, remembered after a restart.
 
-## Cards
+## Screenshots
 
-Open a Pokémon and switch to the **Cards** tab: each row is a printing, with set, number, rarity,
-the available variants (normal, reverse, holo…), a quantity stepper and a wishlist star. You can
-mark the card itself or a single variant: an owned variant counts as an owned card, and an owned
-card marks all its Pokémon automatically. Removing the last printing of a Pokémon makes that
-Pokémon missing again. Click a scan to open it at full size.
+| Pokémon details                                                                        | TCG cards                                                                                |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ![Detail view with types, base stats, shiny and wishlist](docs/screenshots/detail.jpg) | ![Cards tab with variants, quantities and indicative prices](docs/screenshots/cards.jpg) |
 
-![A Pokémon detail view with the cards tab, variants and indicative prices](docs/screenshots/cards.jpg)
+On the phone, as an Android app or as a PWA:
+
+![The grid, the detail view and the cards list on a phone](docs/screenshots/mobile.jpg)
+
+How cards, variants, collections and backups work is explained in the
+[user guide](docs/user-guide.md).
 
 Prices are indicative: they come from Cardmarket through TCGdex and may not reflect a card's real
 value. The app is not a price list and is not affiliated with Nintendo, Creatures Inc. or GAME
@@ -69,14 +72,44 @@ FREAK.
 - Nothing is sent to our servers or anyone else's: the app needs no account. A self-hosted server
   is optional and only used if you connect the app to one.
 - Saving a Pokémon, a card or a wishlist entry is immediate: every change is written locally.
-- To avoid losing the collection, open **Settings → Data & backup**, export a backup and keep it.
-  **Import** restores it or moves it to another device: importing replaces all local data, so the
-  app shows what the file contains, asks for confirmation and saves a backup of the current data
-  first.
-- Self-hosting the optional server (sync, read-only sharing, comparison and the browser PWA):
-  see the [self-hosting guide](docs/self-hosting/README.md).
+- To avoid losing the collection, open **Settings → Data**, export a backup and keep it.
+  **Import** restores it or moves it to another device: you can merge the file with
+  your data or replace everything, and the app saves a backup of the current data first.
 
-![The Data & backup section with the full JSON backup, the CSV list and import](docs/screenshots/data.jpg)
+## Self-hosting
+
+Run your own server to sync devices, share collections with friends and family, and open the app in
+any browser. It is one container with a SQLite file: no external database, no third-party service.
+
+You need Docker, a domain pointing to your server and ports 80 and 443 open. HTTPS is automatic.
+
+1. Save [docker-compose.caddy.yml](docs/self-hosting/docker-compose.caddy.yml) as
+   `docker-compose.yml` in an empty folder.
+2. Create `.env` next to it, with the server version from the
+   [server changelog](server/CHANGELOG.md). If that version is not published yet, you can
+   [build the image yourself](docs/self-hosting/README.md#build-the-image-yourself):
+
+   ```bash
+   cat > .env <<EOF
+   POKEDEX_VERSION=X.Y.Z
+   POKEDEX_DOMAIN=pokedex.example.com
+   BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+   GROUP_NAME=My Pokédex
+   EOF
+   ```
+
+3. Start it and read the setup code:
+
+   ```bash
+   docker compose up -d
+   docker compose logs pokedex
+   ```
+
+4. Open `https://pokedex.example.com/setup`, create the admin, then invite people from
+   **Settings → Administration** with a link.
+
+Home network without a domain, private network with Tailscale, your own Nginx or Traefik, backups, upgrades and security are in the
+[self-hosting guide](docs/self-hosting/README.md).
 
 ## Download and install
 
@@ -105,6 +138,12 @@ Every release also ships `SHA256SUMS.txt` so you can verify the downloaded files
 
 Found a problem or missing something?
 [Open an issue](https://github.com/NtsCiccio/ntspokedex/issues).
+
+## Documentation
+
+- [User guide](docs/user-guide.md): collections, cards, wishlist, backups, sync and sharing.
+- [Self-hosting guide](docs/self-hosting/README.md): install, configure and operate the server.
+- [Development](docs/development.md): run, test and contribute.
 
 ## License
 

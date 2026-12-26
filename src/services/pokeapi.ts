@@ -1,3 +1,4 @@
+import { POKEAPI_BASE } from "@/lib/catalog";
 import { mapLimit } from "@/lib/concurrency";
 import {
   buildOfflineGenerationPokemon,
@@ -25,7 +26,6 @@ import type {
   TypeListResponse,
 } from "@/types/pokemon";
 
-const API_BASE = "https://pokeapi.co/api/v2";
 // a generation has 150+ species: PokeAPI asks for fair use, so keep the window small
 const POKEMON_CONCURRENCY = 8;
 
@@ -36,7 +36,7 @@ function idFromUrl(url: string): number {
 
 export async function fetchAllGenerationsWithRegions(): Promise<GenerationWithRegion[]> {
   try {
-    const listRes = await fetch(`${API_BASE}/generation?limit=20`);
+    const listRes = await fetch(`${POKEAPI_BASE}/generation?limit=20`);
     if (!listRes.ok) throw new Error("failed to load generations");
     const listData: GenerationListResponse = await listRes.json();
     const names: Record<number, string> = {};
@@ -71,7 +71,7 @@ export async function fetchAllGenerationsWithRegions(): Promise<GenerationWithRe
 
 export async function fetchSpeciesIndex(): Promise<SpeciesEntry[]> {
   try {
-    const res = await fetch(`${API_BASE}/pokemon-species?limit=2000`);
+    const res = await fetch(`${POKEAPI_BASE}/pokemon-species?limit=2000`);
     if (!res.ok) throw new Error("failed to load species");
     const data: { results: { name: string; url: string }[] } = await res.json();
     const species = data.results.map((entry) => ({
@@ -95,14 +95,14 @@ export async function fetchPokemonByGeneration(
   language = "it",
 ): Promise<Pokemon[]> {
   try {
-    const res = await fetch(`${API_BASE}/generation/${generationName}`);
+    const res = await fetch(`${POKEAPI_BASE}/generation/${generationName}`);
     if (!res.ok) throw new Error("failed to load generation");
     const data: GenerationDetailResponse = await res.json();
 
     const ids = data.pokemon_species.map((species) => idFromUrl(species.url));
 
     const details = await mapLimit(ids, POKEMON_CONCURRENCY, async (id: number) => {
-      const pokeRes = await fetch(`${API_BASE}/pokemon/${id}`);
+      const pokeRes = await fetch(`${POKEAPI_BASE}/pokemon/${id}`);
       if (!pokeRes.ok) throw new Error(`failed to load Pokémon ${id}`);
       const pokeData: PokemonDetailResponse = await pokeRes.json();
 
@@ -128,9 +128,9 @@ export async function fetchPokemonByGeneration(
 
 export async function fetchPokemonDetail(id: number, lang: string): Promise<PokemonDetail> {
   const [pokemonRes, speciesRes] = await Promise.all([
-    fetch(`${API_BASE}/pokemon/${id}`),
+    fetch(`${POKEAPI_BASE}/pokemon/${id}`),
     // the species request only adds the localized name and forms: a failure must not hide the detail
-    fetch(`${API_BASE}/pokemon-species/${id}`).catch(() => null),
+    fetch(`${POKEAPI_BASE}/pokemon-species/${id}`).catch(() => null),
   ]);
 
   if (!pokemonRes.ok) throw new Error("failed to load details");
@@ -145,7 +145,7 @@ export async function fetchPokemonDetail(id: number, lang: string): Promise<Poke
     localizePokemonName(data.id, capitalize(data.name), lang);
 
   const stats = data.stats.map((s) => ({
-    name: s.stat.name.replace("-", " ").toUpperCase(),
+    name: s.stat.name,
     value: s.base_stat,
   }));
 
@@ -168,7 +168,7 @@ export async function fetchPokemonDetail(id: number, lang: string): Promise<Poke
 
 export async function fetchTypeTranslations(lang: string): Promise<Record<string, string>> {
   try {
-    const listRes = await fetch(`${API_BASE}/type?limit=20`);
+    const listRes = await fetch(`${POKEAPI_BASE}/type?limit=20`);
     if (!listRes.ok) throw new Error("failed to load types");
     const listData: TypeListResponse = await listRes.json();
 

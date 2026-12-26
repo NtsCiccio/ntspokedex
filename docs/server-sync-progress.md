@@ -193,9 +193,8 @@ Last updated: 2026-12-26
       without touching live DB, cross-user session revoke denial, disabled user
       excluded from members/shares, variant-separated comparison, sync rate limit,
       `/setup` not masked by PWA fallback, settings validation and info reflection.
-- [ ] Optional SMTP password reset remains out of scope by owner decision.
-- [ ] Docker image build not verified locally (Docker not installed on this host); CI
-      workflow covers build and smoke test.
+- [x] Docker image and `docker-compose.caddy.yml` verified locally in production mode: setup, login,
+      invites, sync between devices, sharing, comparison, offline start, restore, password reset.
 
 ## Step 9 — OIDC login on PWA, desktop and Android
 
@@ -222,6 +221,13 @@ Last updated: 2026-12-26
 - [x] Docs: configuration/operations/security self-hosting pages, `server/README.md`,
       `SECURITY.md`, `PRODUCT.md` updated; OIDC documented, SMTP explicitly out of scope.
 
+## Step 10 — changes after the first version
+
+- [x] Owner decision: username and password only. OIDC (Step 9), the SMTP settings and the optional email
+      are removed from server, clients and docs; the plan document describes them as history.
+- [x] `ALLOW_HTTP`, invite links, backup download, import merge, names in comparison.
+- [x] `/catalog`: the PWA reads PokeAPI and TCGdex through the server, which keeps a copy.
+
 ## Verification log
 
 - Step 2: `pnpm test` (137 tests), lint, build, `cargo check --locked` passed.
@@ -236,12 +242,8 @@ Last updated: 2026-12-26
 
 ## Remaining
 
-- All planned Steps 0–9 (including OIDC login) are implemented and verified on the local checks.
-- Out of scope by owner decision: SMTP password reset.
-- Docker image build/smoke test verified only in CI (no Docker on this host); recommended
-  self-hosting/proxy examples still need one manual try before a server release; server release
-  workflow was not run (owner-owned). OIDC login with a real provider was not tested against
-  external IdPs; server tests use a local fake provider implementing discovery, JWKS and token
-  exchange.
+- All planned steps are implemented and verified on the local checks.
+- The Tailscale, Nginx and Traefik examples still need one manual try before a server release; server
+  release workflow was not run (owner-owned).
 - New `server/CHANGELOG.md` uses server version `0.1.0`; tag/release/push is owner-owned.
 - No uncommitted state-changing git commands were run.

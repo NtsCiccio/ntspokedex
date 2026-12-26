@@ -37,8 +37,8 @@ interface Props {
   ownedPokemon: Set<number>;
   onToggleOwned: (id: number) => void;
   ownedCards: Set<string>;
-  onToggleCard: (dexId: number, cardId: string, cardIds: string[]) => void;
-  onToggleVariant: (dexId: number, cardId: string, variant: string, cardIds: string[]) => void;
+  onToggleCard: (dexId: number, cardId: string) => void;
+  onToggleVariant: (dexId: number, cardId: string, variant: string) => void;
   onCardsLoaded: (dexId: number, cards: TcgCardDetail[]) => void;
   onMarkAllOwned: (ids: number[]) => void;
   onGoToGeneration: (name: string) => void;

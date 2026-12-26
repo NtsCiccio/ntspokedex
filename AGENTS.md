@@ -21,8 +21,9 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 
 - Tauri 2 (Rust in `src-tauri/`), React 19, TypeScript, Vite, Tailwind 4, shadcn/ui (Base UI), TanStack Query, i18next, sonner, Biome.
 - Path alias `@/` → `src/`.
-- Data from PokeAPI at runtime, only in `src/services/pokeapi.ts`.
-- Collection state: `Set<number>` in `src/App.tsx`, persisted to `localStorage` as an id array.
+- Data at runtime from PokeAPI (`src/services/pokeapi.ts`) and TCGdex (`src/services/tcgdex.ts`). The PWA reads them through `/catalog` on its server: a new request there must also be allowed in `server/src/catalog.ts`.
+- Collection state: IndexedDB through `src/lib/collectionDb.ts`, read by `src/hooks/useCollections.ts`. The old `localStorage` keys are read only for migration.
+- Server (`server/`): Node 24, Hono, Better Auth, Drizzle, SQLite. One container for family and friends; it also serves the PWA.
 
 ## Layout
 
@@ -35,6 +36,9 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 | `src/lib/`                | pure logic, no React, unit-testable                               |
 | `src/services/`           | network access                                                    |
 | `test/`                   | vitest tests, mirroring `src/`                                    |
+| `server/src/`             | self-hosted server: routes, sync, sharing, backups, catalog       |
+| `server/test/`            | server tests, on the real app with a temporary database           |
+| `docs/`                   | user guide, self-hosting guide, development                       |
 
 ## UI rules
 
@@ -67,6 +71,9 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 - **Conventional Commits**: `type(scope): description`, lowercase, imperative, scope optional (`feat(pokedex)`, `fix(ci)`, `test(updates)`, `chore(release)`).
 - A version bump touches, together: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`.
 - Release = commit + `git tag vX.Y.Z` + push of both. The tag must match the app version; CI refuses otherwise.
+- CI runs only on `main`; tags build the release. A push to `main` that touches `src-tauri/` also runs the native builds without publishing, to fill the caches that tags reuse.
+- Keep GitHub Actions on their latest major version.
+- A server release has its own version (`server/package.json`) and tag (`server-vX.Y.Z`).
 - Release jobs: desktop matrix (Windows portable, Linux AppImage) and `android` (signed APK, secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). macOS bills 10x and lives in `macos-build.yml`, manual only.
 
 ## Branches
@@ -80,14 +87,18 @@ Fixed rules for any AI assistant or LLM working in this repository. If a rule he
 
 ## Checks before handing work back
 
-Run and report all four:
+Run and report all of them. They are independent, so run them in parallel:
 
 ```
 pnpm test
 pnpm run lint
 pnpm run build
-cd src-tauri && cargo check --locked
+pnpm --dir server typecheck
+pnpm --dir server test
+(cd src-tauri && cargo check --locked)
 ```
+
+Changed `server/`, `Dockerfile` or `public/sw.js`? Also build the image and try it: `docs/development.md`.
 
 Add `pnpm exec i18next-cli extract` when `t()` keys changed.
 

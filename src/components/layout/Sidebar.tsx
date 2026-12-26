@@ -79,8 +79,9 @@ export function Sidebar({
   const progress = total > 0 ? (owned / total) * 100 : 0;
 
   return (
-    <SidebarRoot collapsible="icon">
-      <SidebarContent className="pt-[calc(0.75rem_+_env(safe-area-inset-top))]">
+    // absolute: the generated component is fixed to the viewport and would cover the header
+    <SidebarRoot collapsible="icon" className="absolute h-full">
+      <SidebarContent className="pt-[calc(0.75rem_+_env(safe-area-inset-top))] md:pt-3">
         <div className="group-data-[collapsible=icon]:hidden">
           <div className="mx-2 mb-3 border-b border-black/20 px-2 pb-3">
             <CollectionSwitcher
@@ -174,7 +175,7 @@ export function Sidebar({
             <SidebarMenuButton
               onClick={onOpenSettings}
               tooltip={t("settings_title")}
-              className="max-sm:h-10"
+              className="pointer-coarse:h-10 max-sm:h-10"
             >
               <Settings className="h-4 w-4" />
               <span>{t("settings_title")}</span>

@@ -26,7 +26,6 @@ export const setupPageHtml = `<!doctype html>
   <form id="setup-form">
     <label>Setup code<input name="code" autocomplete="one-time-code" required></label>
     <label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="30"></label>
-    <label>Email (optional)<input name="email" type="email" autocomplete="email"></label>
     <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
     <button type="submit">Create admin account</button>
   </form>
@@ -45,8 +44,6 @@ export const setupPageHtml = `<!doctype html>
       username: String(data.get("username") || ""),
       password: String(data.get("password") || ""),
     };
-    const email = String(data.get("email") || "").trim();
-    if (email) body.email = email;
     const button = form.querySelector("button");
     button.disabled = true;
     try {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCollectionExport,
   type CollectionBundle,
   exportV2ToBundles,
   legacyToCollection,
   parseCollectionExport,
-  serializeCollectionExport,
 } from "@/lib/collectionTransfer";
 
 const bundle: CollectionBundle = {
@@ -32,7 +32,7 @@ const bundle: CollectionBundle = {
 
 describe("v2 export/import", () => {
   it("round-trips collections, entries and the active collection", () => {
-    const text = serializeCollectionExport([bundle], "c1");
+    const text = JSON.stringify(buildCollectionExport([bundle], "c1"));
     expect(parseCollectionExport(text)).toEqual({
       version: 2,
       activeCollectionId: "c1",

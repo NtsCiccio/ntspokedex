@@ -1,26 +1,14 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getSyncState, saveSyncState } from "@/lib/collectionDb";
 import type { CollectionExportV2 } from "@/lib/collectionTransfer";
 import { downloadBlob } from "@/lib/download";
-import {
-  clearPendingOidcFlow,
-  type PendingOidcFlow,
-  readPendingOidcFlow,
-  savePendingOidcFlow,
-  validateOidcUrl,
-  validateSameOriginOidcUrl,
-  waitForOidcToken,
-} from "@/lib/oidc";
-import { isTauriApp } from "@/lib/pwa";
 import type { ConnectChoice } from "@/lib/syncConnect";
 import {
   connectAccount,
   loginAndFetchContext,
   logoutWithChoice,
-  oidcAndFetchContext,
   registerAndFetchContext,
   syncNow as runSyncEngine,
   type SyncOptions,
@@ -29,7 +17,6 @@ import {
 import { emptySyncState, type SyncState } from "@/lib/syncModel";
 import {
   type AuthResult,
-  getOidcAvailability,
   getServerInfo,
   listSessions,
   logout as logoutRequest,
@@ -38,7 +25,6 @@ import {
   type ServerInfo,
   type SessionInfo,
   SyncApiError,
-  startOidc,
 } from "@/services/syncApi";
 
 export interface ConnectContext {
@@ -50,29 +36,18 @@ export interface ConnectContext {
   choices: ConnectChoice[];
 }
 
-export interface OidcAvailabilityState {
-  baseUrl: string;
-  displayName: string;
-  inviteRequired: boolean;
-}
-
 export interface SyncController {
   state: SyncState;
   busy: boolean;
   connect: ConnectContext | null;
   serverInfo: ServerInfo | null;
   sessions: SessionInfo[];
-  oidc: OidcAvailabilityState | null;
-  oidcPending: boolean;
   error: string | null;
   checkServer: (rawUrl: string) => Promise<ServerInfo | null>;
-  loadOidcConfig: (rawUrl: string) => Promise<void>;
   login: (rawUrl: string, username: string, password: string) => Promise<void>;
-  loginWithOidc: (rawUrl: string, input?: { invite?: string }) => Promise<void>;
-  cancelOidc: () => void;
   register: (
     rawUrl: string,
-    input: { username: string; password: string; email?: string; invite?: string },
+    input: { username: string; password: string; invite?: string },
   ) => Promise<void>;
   confirmConnect: (choice: ConnectChoice) => Promise<void>;
   cancelConnect: () => Promise<void>;
@@ -96,9 +71,6 @@ const ERROR_KEYS: Record<string, string> = {
   backup_cancelled: "sync_backup_cancelled",
   epoch_mismatch: "sync_error_epoch",
   account_disabled: "sync_error_account_disabled",
-  account_not_linked: "sync_error_account_not_linked",
-  oidc_not_configured: "sync_error_oidc_not_configured",
-  oidc_flow_expired: "sync_error_oidc_expired",
 };
 
 function today(): string {
@@ -117,17 +89,12 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
   const [connect, setConnect] = useState<ConnectContext | null>(null);
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
-  const [oidc, setOidc] = useState<OidcAvailabilityState | null>(null);
-  const [oidcPending, setOidcPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const stateRef = useRef(state);
   stateRef.current = state;
   const inFlightRef = useRef<Promise<void> | null>(null);
   const timerRef = useRef<number | null>(null);
-  const oidcLookupRef = useRef(0);
-  const oidcCancelRef = useRef<{ cancelled: boolean } | null>(null);
-  const oidcResumeRef = useRef(false);
 
   const describeError = useCallback(
     (caught: unknown): string => {
@@ -145,128 +112,6 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
     setState(next);
     return next;
   }, []);
-
-  const loadOidcConfig = useCallback(async (rawUrl: string) => {
-    const lookup = ++oidcLookupRef.current;
-    let baseUrl: string;
-    try {
-      baseUrl = normalizeServerUrl(rawUrl);
-    } catch {
-      if (lookup === oidcLookupRef.current) setOidc(null);
-      return;
-    }
-    try {
-      const availability = await getOidcAvailability(baseUrl);
-      if (lookup !== oidcLookupRef.current) return;
-      setOidc(
-        availability.oidc
-          ? {
-              baseUrl,
-              displayName: availability.oidc.displayName,
-              inviteRequired: availability.inviteRequired,
-            }
-          : null,
-      );
-    } catch (caught) {
-      if (lookup !== oidcLookupRef.current) return;
-      console.warn("failed to load OIDC availability", caught);
-      setOidc(null);
-    }
-  }, []);
-
-  const finishOidcLogin = useCallback(async (baseUrl: string, token: string) => {
-    const context = await oidcAndFetchContext(baseUrl, token);
-    const current = await getSyncState();
-    const next = { ...current, serverUrl: baseUrl };
-    await saveSyncState(next);
-    setState(next);
-    setServerInfo(context.info);
-    setConnect({ baseUrl, ...context });
-  }, []);
-
-  const loginWithOidc = useCallback(
-    async (rawUrl: string, input: { invite?: string } = {}) => {
-      setBusy(true);
-      setError(null);
-      const cancelToken = { cancelled: false };
-      try {
-        const baseUrl = normalizeServerUrl(rawUrl);
-        const mode = isTauriApp() ? "native" : "browser";
-        const start = await startOidc(baseUrl, {
-          mode,
-          ...(input.invite?.trim() ? { invite: input.invite.trim() } : {}),
-        });
-        const flow: PendingOidcFlow = {
-          baseUrl,
-          flowId: start.flowId,
-          pollSecret: start.pollSecret,
-          expiresAt: start.expiresAt,
-        };
-        if (mode === "browser") {
-          const url = validateOidcUrl(start.authorizationUrl);
-          savePendingOidcFlow(flow);
-          window.location.assign(url);
-          return;
-        }
-        const launchUrl = validateSameOriginOidcUrl(start.launchUrl, baseUrl);
-        oidcCancelRef.current = cancelToken;
-        setOidcPending(true);
-        await openUrl(launchUrl);
-        const token = await waitForOidcToken(flow, { cancelled: () => cancelToken.cancelled });
-        await finishOidcLogin(baseUrl, token);
-      } catch (caught) {
-        if (!(caught instanceof SyncApiError && caught.code === "oidc_cancelled")) {
-          setError(describeError(caught));
-        }
-      } finally {
-        if (oidcCancelRef.current === cancelToken) oidcCancelRef.current = null;
-        setOidcPending(false);
-        setBusy(false);
-      }
-    },
-    [describeError, finishOidcLogin],
-  );
-
-  const cancelOidc = useCallback(() => {
-    if (oidcCancelRef.current) oidcCancelRef.current.cancelled = true;
-    setOidcPending(false);
-    setBusy(false);
-  }, []);
-
-  useEffect(() => {
-    if (oidcResumeRef.current) return;
-    oidcResumeRef.current = true;
-    const flow = readPendingOidcFlow();
-    if (!flow) return;
-    clearPendingOidcFlow();
-    try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has("oidc")) {
-        url.searchParams.delete("oidc");
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-      }
-    } catch (caught) {
-      console.warn("failed to clean OIDC return query", caught);
-    }
-    const cancelToken = { cancelled: false };
-    oidcCancelRef.current = cancelToken;
-    setBusy(true);
-    setOidcPending(true);
-    void (async () => {
-      try {
-        const token = await waitForOidcToken(flow, { cancelled: () => cancelToken.cancelled });
-        await finishOidcLogin(flow.baseUrl, token);
-      } catch (caught) {
-        if (!(caught instanceof SyncApiError && caught.code === "oidc_cancelled")) {
-          setError(describeError(caught));
-        }
-      } finally {
-        if (oidcCancelRef.current === cancelToken) oidcCancelRef.current = null;
-        setOidcPending(false);
-        setBusy(false);
-      }
-    })();
-  }, [describeError, finishOidcLogin]);
 
   useEffect(() => {
     let cancelled = false;
@@ -406,7 +251,6 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
           setState(next);
         }
         setServerInfo(info);
-        void loadOidcConfig(baseUrl);
         return info;
       } catch (caught) {
         setError(describeError(caught));
@@ -415,7 +259,7 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
         setBusy(false);
       }
     },
-    [describeError, loadOidcConfig],
+    [describeError],
   );
 
   const login = useCallback(
@@ -441,10 +285,7 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
   );
 
   const register = useCallback(
-    async (
-      rawUrl: string,
-      input: { username: string; password: string; email?: string; invite?: string },
-    ) => {
+    async (rawUrl: string, input: { username: string; password: string; invite?: string }) => {
       setBusy(true);
       setError(null);
       try {
@@ -574,14 +415,9 @@ export function useSync({ ready, onDataChanged }: UseSyncOptions): SyncControlle
     connect,
     serverInfo,
     sessions,
-    oidc,
-    oidcPending,
     error,
     checkServer,
-    loadOidcConfig,
     login,
-    loginWithOidc,
-    cancelOidc,
     register,
     confirmConnect,
     cancelConnect,

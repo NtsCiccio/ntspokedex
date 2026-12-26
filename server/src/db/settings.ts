@@ -53,15 +53,6 @@ export function updateAppSettings(
   return updated;
 }
 
-export function rotateServerEpoch(db: AppDb): string {
-  const next = randomUUID();
-  db.update(appSettings)
-    .set({ serverEpoch: next, updatedAt: new Date() })
-    .where(eq(appSettings.id, SETTINGS_ID))
-    .run();
-  return next;
-}
-
 export function hashSetupCode(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }

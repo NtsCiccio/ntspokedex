@@ -1,0 +1,32 @@
+# Server plus Caddy: HTTPS certificates are requested and renewed automatically for POKEDEX_DOMAIN.
+services:
+  pokedex:
+    image: ghcr.io/ntsciccio/ntspokedex-server:${POKEDEX_VERSION:?set POKEDEX_VERSION in .env}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PUBLIC_URL: https://${POKEDEX_DOMAIN:?set POKEDEX_DOMAIN in .env}
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+    volumes:
+      - pokedex-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${POKEDEX_DOMAIN} --to pokedex:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      pokedex:
+        condition: service_healthy
+
+volumes:
+  pokedex-data:
+  caddy-data:

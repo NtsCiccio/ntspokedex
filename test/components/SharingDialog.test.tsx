@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SharingDialog } from "@/components/layout/SharingDialog";
 import type { SyncController } from "@/hooks/useSync";
@@ -43,14 +45,9 @@ function makeSync(state: SyncState = signedInState()): SyncController {
     connect: null,
     serverInfo: null,
     sessions: [],
-    oidc: null,
-    oidcPending: false,
     error: null,
     checkServer: vi.fn().mockResolvedValue(null),
-    loadOidcConfig: vi.fn().mockResolvedValue(undefined),
     login: vi.fn().mockResolvedValue(undefined),
-    loginWithOidc: vi.fn().mockResolvedValue(undefined),
-    cancelOidc: vi.fn(),
     register: vi.fn().mockResolvedValue(undefined),
     confirmConnect: vi.fn().mockResolvedValue(undefined),
     cancelConnect: vi.fn().mockResolvedValue(undefined),
@@ -61,6 +58,17 @@ function makeSync(state: SyncState = signedInState()): SyncController {
     notifyLocalChange: vi.fn(),
     clearError: vi.fn(),
   };
+}
+
+vi.mock("@/services/pokeapi", () => ({
+  fetchSpeciesIndex: vi.fn().mockResolvedValue([
+    { id: 4, name: "Charmander" },
+    { id: 25, name: "Pikachu" },
+  ]),
+}));
+
+function renderWithQuery(ui: ReactElement) {
+  return render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 }
 
 const activeCollection = { id: "c1", name: "Main", order: 0 };
@@ -74,7 +82,7 @@ beforeEach(() => {
 
 describe("SharingDialog", () => {
   it("asks to sign in when logged out", () => {
-    render(
+    renderWithQuery(
       <SharingDialog
         open
         onOpenChange={vi.fn()}
@@ -165,6 +173,7 @@ describe("SharingDialog", () => {
             other: 2,
             mineDuplicate: false,
             otherDuplicate: true,
+            dexIds: [4],
           },
         ],
         extra: [
@@ -175,6 +184,7 @@ describe("SharingDialog", () => {
             other: 0,
             mineDuplicate: false,
             otherDuplicate: false,
+            dexIds: [25],
           },
         ],
         common: [
@@ -185,12 +195,13 @@ describe("SharingDialog", () => {
             other: 1,
             mineDuplicate: true,
             otherDuplicate: false,
+            dexIds: [25],
           },
         ],
       },
     });
 
-    render(
+    renderWithQuery(
       <SharingDialog
         open
         onOpenChange={vi.fn()}
@@ -231,7 +242,8 @@ describe("SharingDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confronta" }));
     await waitFor(() => expect(screen.getByText("Main vs Shared Main")).toBeTruthy());
     expect(screen.getAllByText(/Mancano a me: 1/)).toHaveLength(2);
-    expect(screen.getByText(/#4/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Charmander")).toBeTruthy());
+    expect(screen.getByText(/Charmander · card-3/)).toBeTruthy();
     expect(screen.getAllByText(/doppio/)).toHaveLength(2);
   });
 
@@ -248,7 +260,7 @@ describe("SharingDialog", () => {
       cards: { missing: [], extra: [], common: [] },
     });
 
-    render(
+    renderWithQuery(
       <SharingDialog
         open
         onOpenChange={vi.fn()}

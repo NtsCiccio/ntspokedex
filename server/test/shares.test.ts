@@ -311,6 +311,7 @@ describe("sharing and comparison API", () => {
         other: 1,
         mineDuplicate: false,
         otherDuplicate: false,
+        dexIds: [1],
       },
     ]);
     expect(result.cards.extra).toEqual([
@@ -321,6 +322,7 @@ describe("sharing and comparison API", () => {
         other: 0,
         mineDuplicate: false,
         otherDuplicate: false,
+        dexIds: [1],
       },
     ]);
     expect(result.cards.common).toEqual([
@@ -331,6 +333,7 @@ describe("sharing and comparison API", () => {
         other: 1,
         mineDuplicate: true,
         otherDuplicate: false,
+        dexIds: [1],
       },
     ]);
 
@@ -426,6 +429,7 @@ describe("sharing and comparison API", () => {
         other: 1,
         mineDuplicate: true,
         otherDuplicate: false,
+        dexIds: [1],
       },
       {
         cardId: "card-1",
@@ -434,6 +438,7 @@ describe("sharing and comparison API", () => {
         other: 2,
         mineDuplicate: false,
         otherDuplicate: true,
+        dexIds: [1],
       },
     ]);
   });

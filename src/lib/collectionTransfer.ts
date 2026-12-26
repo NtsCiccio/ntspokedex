@@ -114,13 +114,6 @@ export function buildCollectionExport(
   return { version: 2, activeCollectionId, collections };
 }
 
-export function serializeCollectionExport(
-  items: CollectionBundle[],
-  activeCollectionId: string | null,
-): string {
-  return JSON.stringify(buildCollectionExport(items, activeCollectionId), null, 2);
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

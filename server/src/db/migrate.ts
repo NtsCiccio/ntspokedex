@@ -31,6 +31,12 @@ export function hasPendingMigrations(sqlite: Database.Database, migrationsFolder
   return migrations.some((migration) => migration.folderMillis > last.created_at);
 }
 
+// A new installation has nothing to save: an empty snapshot could not be restored, and it would
+// count as the daily backup.
+function isEmptyDatabase(sqlite: Database.Database): boolean {
+  return sqlite.prepare("SELECT 1 FROM sqlite_master LIMIT 1").get() === undefined;
+}
+
 function hasBackupRunsTable(sqlite: Database.Database): boolean {
   const row = sqlite
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'backup_runs'")
@@ -56,7 +62,10 @@ function recordBackup(db: AppDb, backup: BackupFile, now: Date): void {
 export function migrateWithBackup(options: MigrationOptions): BackupFile | null {
   const now = options.now ?? new Date();
   let backup: BackupFile | null = null;
-  if (hasPendingMigrations(options.sqlite, options.migrationsFolder)) {
+  if (
+    !isEmptyDatabase(options.sqlite) &&
+    hasPendingMigrations(options.sqlite, options.migrationsFolder)
+  ) {
     backup = createBackup(options.sqlite, options.backupDir, { now });
     rotateBackups(options.backupDir, options.backupRetention);
   }

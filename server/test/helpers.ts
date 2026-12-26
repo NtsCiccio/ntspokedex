@@ -27,7 +27,7 @@ export function testConfig(dir: string, overrides: Partial<ServerConfig> = {}): 
 
 export function createTestServer(
   overrides: Partial<ServerConfig> = {},
-  options: { rateLimiter?: RateLimiter } = {},
+  options: { rateLimiter?: RateLimiter; fetch?: typeof fetch } = {},
 ): TestServer {
   const dir = mkdtempSync(path.join(tmpdir(), "ntspokedex-server-"));
   const config = testConfig(dir, overrides);

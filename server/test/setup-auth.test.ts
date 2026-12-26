@@ -71,18 +71,17 @@ describe("info and setup", () => {
     expect(await invalid.json()).toMatchObject({ code: "validation_error" });
 
     const created = await jsonRequest(server.instance, "/api/v1/setup", {
-      body: { code, username: "admin", password: "password123", email: "admin@example.com" },
+      body: { code, username: "admin", password: "password123" },
     });
     expect(created.status).toBe(200);
     const session = await readSessionInfo(created);
     expect(session.token.length).toBeGreaterThan(10);
     expect(session.cookie).toContain("better-auth.session_token=");
     const data = (await created.json()) as {
-      user: { role: string; email: string; username: string };
+      user: { role: string; username: string };
     };
     expect(data.user).toMatchObject({
       role: "admin",
-      email: "admin@example.com",
       username: "admin",
     });
 
@@ -117,22 +116,22 @@ describe("info and setup", () => {
 });
 
 describe("username login and sessions", () => {
-  it("logs in with username and password using a synthetic email when no email is given", async () => {
+  it("logs in with username and password", async () => {
     server = createTestServer();
     const admin = await bootstrapAdmin(server.instance);
 
     const me = await jsonRequest(server.instance, "/api/v1/me", { token: admin.token });
     expect(me.status).toBe(200);
     const meData = (await me.json()) as {
-      user: { id: string; username: string; email: string | null; role: string };
+      user: { id: string; username: string; role: string };
       session: { id: string };
     };
     expect(meData.user).toMatchObject({
       id: admin.userId,
       username: "admin",
-      email: null,
       role: "admin",
     });
+    expect(meData.user).not.toHaveProperty("email");
     expect(meData.session.id.length).toBeGreaterThan(0);
 
     const login = await jsonRequest(server.instance, "/api/v1/auth/login", {
@@ -168,6 +167,45 @@ describe("username login and sessions", () => {
       body: { email: "x@example.com", password: "password123", name: "x", username: "xuser" },
     });
     expect(nativeSignup.status).toBe(404);
+  });
+
+  it("changes the password only with the current one and signs out the other devices", async () => {
+    server = createTestServer();
+    const { instance } = server;
+    const admin = await bootstrapAdmin(instance);
+    const login = (password: string) =>
+      jsonRequest(instance, "/api/v1/auth/login", { body: { username: "admin", password } });
+    const otherDevice = await readSessionInfo(await login("password123"));
+    const change = (currentPassword: string, newPassword: string, token?: string) =>
+      jsonRequest(instance, "/api/v1/auth/password", {
+        token,
+        body: { currentPassword, newPassword },
+      });
+    const me = async (token: string) =>
+      (await jsonRequest(instance, "/api/v1/me", { token })).status;
+
+    expect((await change("password123", "new-password")).status).toBe(401);
+    expect((await change("password123", "short", admin.token)).status).toBe(400);
+    const wrong = await change("not-the-password", "new-password", admin.token);
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ code: "invalid_password" });
+    expect(await me(otherDevice.token)).toBe(200);
+
+    expect((await change("password123", "new-password", admin.token)).status).toBe(204);
+    expect(await me(admin.token)).toBe(200);
+    expect(await me(otherDevice.token)).toBe(401);
+    expect((await login("password123")).status).toBe(401);
+    expect((await login("new-password")).status).toBe(200);
+  });
+
+  it("refuses a session token read from the database or a backup", async () => {
+    server = createTestServer();
+    await bootstrapAdmin(server.instance);
+    const row = server.instance.sqlite.prepare("SELECT token FROM session").get() as {
+      token: string;
+    };
+    const me = await jsonRequest(server.instance, "/api/v1/me", { token: row.token });
+    expect(me.status).toBe(401);
   });
 
   it("does not let a user revoke another user's session", async () => {

@@ -14,14 +14,9 @@ function makeSync(overrides: Partial<SyncController> = {}): SyncController {
     connect: null,
     serverInfo: null,
     sessions: [],
-    oidc: null,
-    oidcPending: false,
     error: null,
     checkServer: vi.fn().mockResolvedValue(null),
-    loadOidcConfig: vi.fn().mockResolvedValue(undefined),
     login: vi.fn().mockResolvedValue(undefined),
-    loginWithOidc: vi.fn().mockResolvedValue(undefined),
-    cancelOidc: vi.fn(),
     register: vi.fn().mockResolvedValue(undefined),
     confirmConnect: vi.fn().mockResolvedValue(undefined),
     cancelConnect: vi.fn().mockResolvedValue(undefined),
@@ -111,52 +106,7 @@ describe("SettingsSheet", () => {
     );
   });
 
-  it("offers OIDC sign-in with provider name and optional invite", async () => {
-    const sync = makeSync({
-      oidc: {
-        baseUrl: "https://pokedex.example.com",
-        displayName: "Test SSO",
-        inviteRequired: true,
-      },
-    });
-    setup({ sync });
-
-    await waitFor(() => expect(sync.loadOidcConfig).toHaveBeenCalled());
-    fireEvent.change(screen.getByLabelText("Indirizzo del server"), {
-      target: { value: "https://pokedex.example.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Codice invito"), { target: { value: "invite-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continua con Test SSO" }));
-
-    await waitFor(() =>
-      expect(sync.loginWithOidc).toHaveBeenCalledWith("https://pokedex.example.com", {
-        invite: "invite-1",
-      }),
-    );
-  });
-
-  it("shows OIDC waiting state and lets the user cancel", () => {
-    const sync = makeSync({
-      busy: true,
-      oidcPending: true,
-      oidc: {
-        baseUrl: "https://pokedex.example.com",
-        displayName: "Test SSO",
-        inviteRequired: false,
-      },
-    });
-    setup({ sync });
-
-    const waiting = screen.getByRole("button", {
-      name: "Completa l'accesso nel browser...",
-    }) as HTMLButtonElement;
-    expect(waiting.disabled).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
-    expect(sync.cancelOidc).toHaveBeenCalledOnce();
-  });
-
-  it("registers with invite and optional email", async () => {
+  it("registers with username, password and invite", async () => {
     const sync = makeSync();
     setup({ sync });
 
@@ -166,9 +116,8 @@ describe("SettingsSheet", () => {
     });
     fireEvent.change(screen.getByLabelText("Nome utente"), { target: { value: "newbie" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
-    fireEvent.change(screen.getByLabelText("Codice invito"), { target: { value: "invite-1" } });
-    fireEvent.change(screen.getByLabelText("Email (facoltativa)"), {
-      target: { value: "newbie@example.com" },
+    fireEvent.change(screen.getByLabelText("Codice o link di invito"), {
+      target: { value: "https://pokedex.example.com/#invite=invite-1" },
     });
     const registerButtons = screen.getAllByRole("button", { name: "Registrati" });
     fireEvent.click(registerButtons[registerButtons.length - 1]);
@@ -177,9 +126,15 @@ describe("SettingsSheet", () => {
       expect(sync.register).toHaveBeenCalledWith("https://pokedex.example.com", {
         username: "newbie",
         password: "secret123",
-        email: "newbie@example.com",
         invite: "invite-1",
       }),
+    );
+  });
+
+  it("opens on registration when the page comes from an invite link", () => {
+    setup({ invite: "invite-1" });
+    expect((screen.getByLabelText("Codice o link di invito") as HTMLInputElement).value).toBe(
+      "invite-1",
     );
   });
 
@@ -216,7 +171,7 @@ describe("SettingsSheet", () => {
     });
 
     expect(screen.getByText("Primo accesso a questo server")).toBeTruthy();
-    expect(screen.getByText(/sostituisce le collezioni anche sul server/)).toBeTruthy();
+    expect(screen.getByText(/modifica le collezioni anche sul server/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Aggiungi come collezioni separate/ }));
     expect(sync.confirmConnect).toHaveBeenCalledWith("add");
   });
@@ -303,10 +258,12 @@ describe("SettingsSheet", () => {
     expect(screen.getByText(/^2 collezioni.*5 Pokémon.*4 carte$/)).toBeTruthy();
     expect(screen.queryByText(/formato vecchio/)).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Unisci" }));
+    expect(props.onConfirmImport).toHaveBeenLastCalledWith("merge");
     fireEvent.click(screen.getByRole("button", { name: "Sostituisci" }));
+    expect(props.onConfirmImport).toHaveBeenLastCalledWith("replace");
     fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
 
-    expect(props.onConfirmImport).toHaveBeenCalledOnce();
     expect(props.onCancelImport).toHaveBeenCalledOnce();
   });
 

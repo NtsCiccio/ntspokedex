@@ -1,6 +1,5 @@
 import {
   type AuthResult,
-  getMe,
   getServerInfo,
   listServerCollections,
   login as loginRequest,
@@ -11,11 +10,12 @@ import {
   syncRequest,
 } from "@/services/syncApi";
 import {
-  clearPendingMutations,
+  exclusive,
   getCollectionDocument,
   getSyncState,
-  replaceAllData,
+  patchSyncState,
   saveSyncState,
+  writeAllData,
 } from "./collectionDb";
 import type { CollectionExportV2 } from "./collectionTransfer";
 import { type ConnectChoice, connectChoices, prepareConnectPlan } from "./syncConnect";
@@ -46,16 +46,6 @@ function outcomeFromState(state: SyncState): SyncOutcome {
     pending: state.pending.length,
     error: state.lastError,
   };
-}
-
-async function setStatus(
-  status: SyncState["lastSyncStatus"],
-  error: string | null = null,
-): Promise<SyncState> {
-  const current = await getSyncState();
-  const next = { ...current, lastSyncStatus: status, lastError: error };
-  await saveSyncState(next);
-  return next;
 }
 
 export async function pullServerDocument(
@@ -94,73 +84,50 @@ async function epochFullResync(
     }
   }
   const server = await pullServerDocument(state.serverUrl, token, info.serverEpoch);
-  const pending = state.pending;
-  const merged = applyPendingMutations(server.document, pending);
-  await replaceAllData(merged, { track: false });
-  const next: SyncState = {
-    ...state,
-    epoch: info.serverEpoch,
-    since: server.rev,
-    pending,
-    lastSyncStatus: "syncing",
-    lastError: null,
-  };
-  await saveSyncState(next);
+  await exclusive(async () => {
+    // the pull can take seconds: overlay what is queued now, not what was queued before it
+    const current = await getSyncState();
+    await writeAllData(applyPendingMutations(server.document, current.pending), {
+      ...current,
+      epoch: info.serverEpoch,
+      since: server.rev,
+      lastSyncStatus: "syncing",
+      lastError: null,
+    });
+  });
 }
 
 async function pushAndPull(state: SyncState): Promise<SyncState> {
-  let current = state;
   let since = state.since;
-  const epoch = state.epoch;
-  const token = state.token;
+  const { epoch, token, serverUrl } = state;
   if (!epoch || !token) throw new SyncApiError(401, "unauthorized", "Not logged in");
 
   for (let loop = 0; loop < 1000; loop += 1) {
-    const fresh = await getSyncState();
-    const pending = fresh.pending;
-    const batch = pending.slice(0, SYNC_BATCH_LIMIT);
-    const response = await syncRequest(current.serverUrl, token, {
-      since,
-      epoch,
-      mutations: batch,
-    });
+    const batch = (await getSyncState()).pending.slice(0, SYNC_BATCH_LIMIT);
+    const response = await syncRequest(serverUrl, token, { since, epoch, mutations: batch });
     if (response.epoch !== epoch) {
       throw new SyncApiError(409, "epoch_mismatch", "Server epoch changed");
     }
-
-    const remainingState = await clearPendingMutations(batch.map((mutation) => mutation.id));
-    const remaining = remainingState.pending;
-    const localDocument = await getCollectionDocument();
-    const withServer = applyServerChanges(localDocument, response.changes);
-    const merged = applyPendingMutations(withServer, remaining);
-    await replaceAllData(merged, { track: false });
-
     since = response.hasMore ? response.nextSince : response.rev;
-    current = {
-      ...remainingState,
-      serverUrl: current.serverUrl,
-      token,
-      user: current.user,
-      epoch,
-      since,
-      lastSyncAt: Date.now(),
-      lastSyncStatus: "syncing",
-      lastError: null,
-    };
-    await saveSyncState(current);
 
-    if (!response.hasMore && remaining.length === 0) break;
-    if (!response.hasMore && batch.length === 0) break;
+    const sent = new Set(batch.map((mutation) => mutation.id));
+    const remaining = await exclusive(async () => {
+      const current = await getSyncState();
+      const pending = current.pending.filter((mutation) => !sent.has(mutation.id));
+      const next = { ...current, pending, since, lastSyncAt: Date.now() };
+      if (response.changes.length > 0) {
+        const withServer = applyServerChanges(await getCollectionDocument(), response.changes);
+        await writeAllData(applyPendingMutations(withServer, pending), next);
+      } else {
+        await saveSyncState(next);
+      }
+      return pending.length;
+    });
+
+    if (!response.hasMore && (remaining === 0 || batch.length === 0)) break;
   }
 
-  const done: SyncState = {
-    ...current,
-    lastSyncAt: Date.now(),
-    lastSyncStatus: "idle",
-    lastError: null,
-  };
-  await saveSyncState(done);
-  return done;
+  return patchSyncState({ lastSyncAt: Date.now(), lastSyncStatus: "idle", lastError: null });
 }
 
 export async function syncNow(options: SyncOptions = {}): Promise<SyncOutcome> {
@@ -168,7 +135,7 @@ export async function syncNow(options: SyncOptions = {}): Promise<SyncOutcome> {
   if (!state.serverUrl || !state.token || !state.user) {
     return { status: "not_connected", pending: state.pending.length, error: null };
   }
-  state = await setStatus("syncing");
+  state = await patchSyncState({ lastSyncStatus: "syncing", lastError: null });
   let retriedEpoch = false;
 
   try {
@@ -179,8 +146,7 @@ export async function syncNow(options: SyncOptions = {}): Promise<SyncOutcome> {
           await epochFullResync(state, info, options);
           state = await getSyncState();
         } else if (!state.epoch) {
-          state = { ...state, epoch: info.serverEpoch, since: 0 };
-          await saveSyncState(state);
+          state = await patchSyncState({ epoch: info.serverEpoch, since: 0 });
         }
         const done = await pushAndPull(state);
         return outcomeFromState(done);
@@ -206,7 +172,10 @@ export async function syncNow(options: SyncOptions = {}): Promise<SyncOutcome> {
         ? error.status === 0 && error.code === "network_error"
         : error instanceof TypeError;
     const message = error instanceof Error ? error.message : String(error);
-    const failed = await setStatus(offline ? "offline" : "error", message);
+    const failed = await patchSyncState({
+      lastSyncStatus: offline ? "offline" : "error",
+      lastError: message,
+    });
     return outcomeFromState(failed);
   }
 }
@@ -242,9 +211,6 @@ export async function connectAccount(input: {
     }
   }
 
-  if (plan.replaceLocal) {
-    await replaceAllData(plan.localDocument, { track: false });
-  }
   const next: SyncState = {
     ...emptySyncState(),
     serverUrl: input.baseUrl,
@@ -254,7 +220,10 @@ export async function connectAccount(input: {
     since: 0,
     pending: plan.pending,
   };
-  await saveSyncState(next);
+  await exclusive(async () => {
+    if (plan.replaceLocal) await writeAllData(plan.localDocument, next);
+    else await saveSyncState(next);
+  });
   return syncNow(options);
 }
 
@@ -280,15 +249,10 @@ export async function loginAndFetchContext(baseUrl: string, username: string, pa
 
 export async function registerAndFetchContext(
   baseUrl: string,
-  input: { username: string; password: string; email?: string; invite?: string },
+  input: { username: string; password: string; invite?: string },
 ) {
   const auth = await registerRequest(baseUrl, input);
   return fetchConnectContext(baseUrl, auth);
-}
-
-export async function oidcAndFetchContext(baseUrl: string, token: string) {
-  const user = await getMe(baseUrl, token);
-  return fetchConnectContext(baseUrl, { token, user });
 }
 
 export async function logoutAccount(): Promise<SyncState> {
@@ -316,7 +280,7 @@ export interface LogoutChoice {
 export async function logoutWithChoice(choice: LogoutChoice): Promise<SyncState> {
   const next = await logoutAccount();
   if (!choice.keepLocalData) {
-    await replaceAllData(emptyDocument(), { track: false });
+    await exclusive(() => writeAllData(emptyDocument()));
   }
   return { ...next, user: null };
 }

@@ -24,7 +24,7 @@ describe("PWA static serving", () => {
     writeFileSync(path.join(webDir, "index.html"), '<!doctype html><div id="root"></div>');
     writeFileSync(path.join(webDir, "sw.js"), "self.addEventListener('fetch', () => {});");
     writeFileSync(path.join(webDir, "manifest.webmanifest"), '{"name":"NTS Pokédex"}');
-    writeFileSync(path.join(webDir, "assets", "app.js"), "console.log('app');");
+    writeFileSync(path.join(webDir, "assets", "app.js"), `console.log('app');${" ".repeat(4096)}`);
     writeFileSync(path.join(webDir, "icons", "icon-192.png"), "png");
 
     server = createTestServer({ webDir });
@@ -32,6 +32,9 @@ describe("PWA static serving", () => {
     const root = await jsonRequest(server.instance, "/");
     expect(root.status).toBe(200);
     expect(await root.text()).toContain('<div id="root">');
+    // a cached shell would keep pointing at the assets of the previous release
+    expect(root.headers.get("cache-control")).toBe("no-cache");
+    expect(root.headers.get("content-security-policy")).toContain("default-src 'self'");
 
     const manifest = await jsonRequest(server.instance, "/manifest.webmanifest");
     expect(manifest.status).toBe(200);
@@ -44,6 +47,12 @@ describe("PWA static serving", () => {
     const asset = await jsonRequest(server.instance, "/assets/app.js");
     expect(asset.status).toBe(200);
     expect(await asset.text()).toContain("app");
+    expect(asset.headers.get("cache-control")).toContain("immutable");
+
+    const zipped = await jsonRequest(server.instance, "/assets/app.js", {
+      headers: { "Accept-Encoding": "gzip" },
+    });
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
 
     const icon = await jsonRequest(server.instance, "/icons/icon-192.png");
     expect(icon.status).toBe(200);

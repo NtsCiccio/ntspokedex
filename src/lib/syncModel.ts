@@ -5,15 +5,18 @@ import {
   type CardIdentity,
   type Collection,
   type CollectionState,
+  emptyCollectionState,
   type PokemonEntry,
+  sameCard,
+  samePokemon,
   type WishlistEntry,
 } from "./collectionModel";
 import {
-  buildCollectionExport,
-  type CollectionBundle,
   type CollectionExportV2,
   type ExportCollection,
+  exportedCollectionToState,
 } from "./collectionTransfer";
+import { newId } from "./utils";
 
 export type SyncStatus = "idle" | "syncing" | "error" | "offline";
 
@@ -140,24 +143,12 @@ export function emptyDocument(): CollectionExportV2 {
   return { version: 2, activeCollectionId: null, collections: [] };
 }
 
-function newId(): string {
-  return crypto.randomUUID();
-}
-
 function cloneCollection(collection: ExportCollection): ExportCollection {
   return {
     ...collection,
     pokemon: collection.pokemon.map((entry) => ({ ...entry })),
     cards: collection.cards.map((entry) => ({ ...entry, dexIds: [...entry.dexIds] })),
     wishlist: collection.wishlist.map((entry) => ({ ...entry })),
-  };
-}
-
-function cloneDocument(document: CollectionExportV2): CollectionExportV2 {
-  return {
-    version: 2,
-    activeCollectionId: document.activeCollectionId,
-    collections: document.collections.map(cloneCollection),
   };
 }
 
@@ -180,39 +171,6 @@ function mapToDocument(
     ? activeCollectionId
     : (collections[0]?.id ?? null);
   return { version: 2, activeCollectionId: active, collections };
-}
-
-export function documentToBundles(document: CollectionExportV2): CollectionBundle[] {
-  return document.collections.map((collection) => {
-    const state: CollectionState = {
-      pokemon: collection.pokemon.map((entry) => ({
-        collectionId: collection.id,
-        ...entry,
-      })),
-      cards: collection.cards.map((entry) => ({
-        collectionId: collection.id,
-        ...entry,
-        dexIds: [...entry.dexIds],
-      })),
-      wishlist: collection.wishlist.map((entry) => ({
-        collectionId: collection.id,
-        ...entry,
-      })),
-    };
-    const meta: Collection = {
-      id: collection.id,
-      name: collection.name,
-      order: collection.order,
-    };
-    return { collection: meta, state };
-  });
-}
-
-export function bundlesToDocument(
-  bundles: CollectionBundle[],
-  activeCollectionId: string | null,
-): CollectionExportV2 {
-  return buildCollectionExport(bundles, activeCollectionId);
 }
 
 function pokemonKey(entry: { dexId: number; form: string; shiny: boolean }): string {
@@ -336,93 +294,43 @@ export function diffCollectionState(
   return mutations;
 }
 
+export function upsertMutation({ id, name, order }: Collection): SyncMutation {
+  return { id: newId(), type: "collection.upsert", collectionId: id, name, order };
+}
+
 export function diffDocuments(
   before: CollectionExportV2,
   after: CollectionExportV2,
 ): SyncMutation[] {
-  const mutations: SyncMutation[] = [];
-  const beforeMap = documentToMap(before);
-  const afterMap = documentToMap(after);
-  const beforeBundles = new Map(
-    documentToBundles(before).map((item) => [item.collection.id, item]),
-  );
-  const afterBundles = new Map(documentToBundles(after).map((item) => [item.collection.id, item]));
+  const previousById = new Map(before.collections.map((item) => [item.id, item]));
+  const keptIds = new Set(after.collections.map((item) => item.id));
+  const mutations: SyncMutation[] = before.collections
+    .filter((item) => !keptIds.has(item.id))
+    .map((item) => ({ id: newId(), type: "collection.delete", collectionId: item.id }));
 
-  for (const [id, previous] of beforeMap) {
-    if (!afterMap.has(id)) {
-      mutations.push({ id: newId(), type: "collection.delete", collectionId: id });
-      void previous;
-    }
-  }
-  for (const [id, collection] of afterMap) {
-    const previous = beforeMap.get(id);
+  for (const collection of after.collections) {
+    const previous = previousById.get(collection.id);
     if (!previous || previous.name !== collection.name || previous.order !== collection.order) {
-      mutations.push({
-        id: newId(),
-        type: "collection.upsert",
-        collectionId: id,
-        name: collection.name,
-        order: collection.order,
-      });
+      mutations.push(upsertMutation(collection));
     }
-    const beforeState = beforeBundles.get(id)?.state;
-    const afterState = afterBundles.get(id)?.state;
-    if (afterState && beforeState) {
-      mutations.push(...diffCollectionState(id, beforeState, afterState));
-    }
+    mutations.push(
+      ...diffCollectionState(
+        collection.id,
+        previous ? exportedCollectionToState(previous) : emptyCollectionState(),
+        exportedCollectionToState(collection),
+      ),
+    );
   }
   return mutations;
 }
 
 export function buildUploadMutations(document: CollectionExportV2): SyncMutation[] {
-  const mutations: SyncMutation[] = [];
-  const sorted = [...document.collections].sort(
-    (left, right) => left.order - right.order || left.id.localeCompare(right.id),
-  );
-  for (const collection of sorted) {
-    mutations.push({
-      id: newId(),
-      type: "collection.upsert",
-      collectionId: collection.id,
-      name: collection.name,
-      order: collection.order,
-    });
-    for (const entry of collection.pokemon) {
-      mutations.push({
-        id: newId(),
-        type: "pokemon.set",
-        collectionId: collection.id,
-        dexId: entry.dexId,
-        form: entry.form,
-        shiny: entry.shiny,
-        owned: true,
-      });
-    }
-    for (const entry of collection.cards) {
-      mutations.push({
-        id: newId(),
-        type: "card.set",
-        collectionId: collection.id,
-        cardId: entry.cardId,
-        variant: entry.variant,
-        language: entry.language,
-        condition: entry.condition,
-        quantity: entry.quantity,
-        dexIds: [...entry.dexIds],
-      });
-    }
-    for (const entry of collection.wishlist) {
-      mutations.push({
-        id: newId(),
-        type: "wishlist.set",
-        collectionId: collection.id,
-        kind: entry.kind,
-        itemKey: entry.itemKey,
-        present: true,
-      });
-    }
-  }
-  return mutations;
+  return diffDocuments(emptyDocument(), {
+    ...document,
+    collections: [...document.collections].sort(
+      (left, right) => left.order - right.order || left.id.localeCompare(right.id),
+    ),
+  });
 }
 
 export function buildOverwriteServerMutations(
@@ -500,8 +408,7 @@ export function applyServerChanges(
       case "pokemon": {
         const collection = map.get(change.collectionId);
         if (!collection) continue;
-        const key = pokemonKey(change);
-        const index = collection.pokemon.findIndex((entry) => pokemonKey(entry) === key);
+        const index = collection.pokemon.findIndex((entry) => samePokemon(entry, change));
         if (change.deletedAt !== null) {
           if (index >= 0) collection.pokemon.splice(index, 1);
         } else if (index >= 0) {
@@ -522,8 +429,7 @@ export function applyServerChanges(
       case "card": {
         const collection = map.get(change.collectionId);
         if (!collection) continue;
-        const key = cardKey(change);
-        const index = collection.cards.findIndex((entry) => cardKey(entry) === key);
+        const index = collection.cards.findIndex((entry) => sameCard(entry, change));
         if (change.deletedAt !== null || change.quantity <= 0) {
           if (index >= 0) collection.cards.splice(index, 1);
         } else if (index >= 0) {
@@ -553,8 +459,9 @@ export function applyServerChanges(
       case "wishlist": {
         const collection = map.get(change.collectionId);
         if (!collection) continue;
-        const key = wishlistKey(change);
-        const index = collection.wishlist.findIndex((entry) => wishlistKey(entry) === key);
+        const index = collection.wishlist.findIndex(
+          (entry) => entry.kind === change.kind && entry.itemKey === change.itemKey,
+        );
         if (change.deletedAt !== null) {
           if (index >= 0) collection.wishlist.splice(index, 1);
         } else if (index < 0) {
@@ -573,6 +480,8 @@ export function applyPendingMutations(
 ): CollectionExportV2 {
   const map = documentToMap(document);
   let activeCollectionId = document.activeCollectionId;
+  // converting per mutation would copy the whole collection every time
+  const states = new Map<string, CollectionState>();
   for (const mutation of pending) {
     if (mutation.type === "collection.upsert") {
       const existing = map.get(mutation.collectionId);
@@ -594,6 +503,7 @@ export function applyPendingMutations(
     }
     if (mutation.type === "collection.delete") {
       map.delete(mutation.collectionId);
+      states.delete(mutation.collectionId);
       if (activeCollectionId === mutation.collectionId) {
         activeCollectionId = [...map.keys()][0] ?? null;
       }
@@ -601,59 +511,33 @@ export function applyPendingMutations(
     }
     const collection = map.get(mutation.collectionId);
     if (!collection) continue;
-    const collectionId = mutation.collectionId;
-    if (mutation.type === "pokemon.set") {
-      const state = toState(collection);
-      const next = applyPokemonOwned(
-        state,
-        collectionId,
-        { dexId: mutation.dexId, form: mutation.form, shiny: mutation.shiny },
-        mutation.owned,
-      );
-      fromState(collection, next);
-    } else if (mutation.type === "card.set") {
-      const state = toState(collection);
-      const next = applyCardQuantity(
-        state,
-        collectionId,
-        {
-          cardId: mutation.cardId,
-          variant: mutation.variant,
-          language: mutation.language,
-          condition: mutation.condition,
-          dexIds: mutation.dexIds,
-        },
-        mutation.quantity,
-      );
-      fromState(collection, next);
-    } else if (mutation.type === "wishlist.set") {
-      const state = toState(collection);
-      const next = applyWishlistEntry(
-        state,
-        collectionId,
-        mutation.kind,
-        mutation.itemKey,
-        mutation.present,
-      );
-      fromState(collection, next);
-    }
+    const { collectionId } = mutation;
+    const state = states.get(collectionId) ?? exportedCollectionToState(collection);
+    states.set(
+      collectionId,
+      mutation.type === "pokemon.set"
+        ? applyPokemonOwned(
+            state,
+            collectionId,
+            { dexId: mutation.dexId, form: mutation.form, shiny: mutation.shiny },
+            mutation.owned,
+          )
+        : mutation.type === "card.set"
+          ? applyCardQuantity(state, collectionId, mutation, mutation.quantity)
+          : applyWishlistEntry(
+              state,
+              collectionId,
+              mutation.kind,
+              mutation.itemKey,
+              mutation.present,
+            ),
+    );
+  }
+  for (const [collectionId, state] of states) {
+    const collection = map.get(collectionId);
+    if (collection) fromState(collection, state);
   }
   return mapToDocument(map, activeCollectionId);
-}
-
-function toState(collection: ExportCollection): CollectionState {
-  return {
-    pokemon: collection.pokemon.map((entry) => ({ collectionId: collection.id, ...entry })),
-    cards: collection.cards.map((entry) => ({
-      collectionId: collection.id,
-      ...entry,
-      dexIds: [...entry.dexIds],
-    })),
-    wishlist: collection.wishlist.map((entry) => ({
-      collectionId: collection.id,
-      ...entry,
-    })),
-  };
 }
 
 function fromState(collection: ExportCollection, state: CollectionState): void {
@@ -675,13 +559,6 @@ function fromState(collection: ExportCollection, state: CollectionState): void {
     kind: entry.kind,
     itemKey: entry.itemKey,
   }));
-}
-
-export function pendingOverlay(
-  document: CollectionExportV2,
-  pending: SyncMutation[],
-): CollectionExportV2 {
-  return applyPendingMutations(cloneDocument(document), pending);
 }
 
 export type { PokemonEntry, WishlistEntry };

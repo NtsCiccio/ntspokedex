@@ -14,19 +14,19 @@ is invalid once an admin exists. If you lose the admin password, use the
 
 ## Users and invites
 
-- Registration is invite-only by default. In **Settings → Administration**, create an invite code
-  and give it to the person who should register. Codes expire after 7 days and can be revoked
-  before use.
+- Registration is invite-only by default. In **Settings → Administration**, create an invite and
+  send the link or the code to the person who should register. The link opens the web app with the code
+  filled in. Invites work once, expire after 7 days and can be revoked before use.
 - Open registration can be toggled in the admin panel; keep it off unless the server is private
   and you intend to let anyone register.
 - Admins can disable a user (which revokes their sessions) and enable them again, inspect a
   user's sessions and revoke individual sessions. The last active admin cannot be disabled.
-- Users manage their own sessions in **Settings → Server & account**.
-- With OIDC configured, the sign-in form also offers the provider button. New OIDC users need a
-  valid invite unless open registration is enabled; admins can create invites as usual. The
-  provider must allow the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`.
+- Users manage their own sessions and change their password in **Settings → Server and account**.
+  Changing it signs out their other devices.
 
 ## Upgrades
+
+Set the new `POKEDEX_VERSION` in `.env`, then:
 
 ```bash
 docker compose pull
@@ -56,7 +56,8 @@ The PWA is served from the same image (`WEB_DIR=/app/web`). Desktop and Android 
   last successful automatic backup is at least 24 hours old.
 - Backups are rotated to the retention count stored in app settings (default from
   `BACKUP_RETENTION`, 14).
-- Admins can trigger a backup manually and inspect backup runs in **Settings → Administration**.
+- Admins can create, inspect and download backups in **Settings → Administration**. Download one now and
+  then: the others are on the same disk as the server and are lost with it.
 - Backups are SQLite snapshots of the full database, including accounts, collections, shares and
   sessions. They are not encrypted by the server: protect the volume and any copy you take off the
   host. Never copy the live database file; use the backup files created by the server.
@@ -65,6 +66,12 @@ The PWA is served from the same image (`WEB_DIR=/app/web`). Desktop and Android 
 
 Restoring an older backup rotates the server epoch. Clients detect the epoch change and perform a
 full resync, preserving local queued changes.
+
+To restore a backup you downloaded, copy it into the volume first:
+
+```bash
+docker compose cp <backup-file>.sqlite pokedex:/data/backups/
+```
 
 1. Find the backup to restore in the volume:
 
@@ -101,25 +108,24 @@ full resync, preserving local queued changes.
 Use this from the server host when a user (including the admin) cannot sign in:
 
 ```bash
-docker compose run --rm pokedex node dist/resetPassword.js <username> <new-password>
+docker compose run --rm pokedex node dist/resetPassword.js <username>
 ```
 
-This updates the password and revokes all sessions for that username. The password must be at
-least 8 characters. Prefer running it interactively and clearing your shell history afterwards if
-the new password is sensitive. It applies to local username/password accounts only; OIDC users
-recover access through the identity provider.
+The command asks for the new password, so it does not end up in the shell history. It updates the password and revokes all sessions for that username. The password must be at
+least 8 characters.
 
 ## Troubleshooting
 
 - **Container exits at startup:** check `docker compose logs pokedex`. Common causes are a missing
-  `PUBLIC_URL` in production, a `PUBLIC_URL` that is not HTTPS, or a missing `BETTER_AUTH_SECRET`.
+  `PUBLIC_URL` in production, a `PUBLIC_URL` that is not HTTPS without `ALLOW_HTTP=true`, or a `BETTER_AUTH_SECRET` that is
+  missing, shorter than 32 characters or still the documentation placeholder.
 - **Login works in the browser but not from the app:** the desktop/Android app requires an HTTPS
-  URL without a path, reachable from the device; `localhost` HTTP is allowed only in development.
+  URL without a path, reachable from the device, even when the server has `ALLOW_HTTP=true`.
+- **"Origin not allowed":** open the server at exactly the address in `PUBLIC_URL`.
+- **Pokémon or images do not load in the browser:** the server could not reach PokeAPI or TCGdex; the
+  logs show `catalog request failed`.
 - **Rate limits hit immediately:** configure `TRUSTED_PROXIES` with your proxy address so the
   server reads the client IP from `X-Forwarded-For`.
-- **OIDC button missing or provider rejects the login:** check that all three `OIDC_ISSUER`,
-  `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` variables are set and that the provider allows the
-  exact redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. The server logs discovery errors.
 - **PWA opens but is not installable:** check that `/manifest.webmanifest` and `/sw.js` are served
   over HTTPS at the root of the hostname and that `WEB_DIR` points to the built web files.
 - **After restore, clients show an old collection:** let clients sync once; the epoch change forces

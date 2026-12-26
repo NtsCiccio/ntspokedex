@@ -21,6 +21,8 @@ export interface ServerConfig {
   databasePath: string;
   backupDir: string;
   backupRetention: number;
+  catalogDir: string;
+  catalogMaxBytes: number;
   secret: string;
   trustedProxies: string[];
   allowedOrigins: string[];
@@ -30,19 +32,6 @@ export interface ServerConfig {
   minAppVersion: string;
   mutationRetentionDays: number;
   rateLimits: RateLimitsConfig;
-  smtp: {
-    host: string;
-    port: number;
-    user: string;
-    pass: string;
-    from: string;
-  } | null;
-  oidc: {
-    issuer: string;
-    clientId: string;
-    clientSecret: string;
-    displayName: string;
-  } | null;
 }
 
 function parseList(value: string | undefined): string[] {
@@ -61,6 +50,13 @@ function positiveInt(value: string | undefined, fallback: number, name: string):
   return parsed;
 }
 
+function flag(value: string | undefined, name: string): boolean {
+  const text = value?.trim().toLowerCase() ?? "";
+  if (text === "" || text === "false") return false;
+  if (text === "true") return true;
+  throw new Error(`${name} must be true or false`);
+}
+
 function localHost(hostname: string): boolean {
   return (
     hostname === "localhost" ||
@@ -70,7 +66,7 @@ function localHost(hostname: string): boolean {
   );
 }
 
-export function validatePublicUrl(raw: string, env: ServerEnvName): string {
+export function validatePublicUrl(raw: string, env: ServerEnvName, allowHttp = false): string {
   let url: URL;
   try {
     url = new URL(raw);
@@ -81,8 +77,13 @@ export function validatePublicUrl(raw: string, env: ServerEnvName): string {
   if (url.pathname !== "/" || url.search || url.hash) {
     throw new Error("PUBLIC_URL must be the root of a hostname, without path, query or hash");
   }
+  if (allowHttp && url.protocol === "http:") return url.origin;
   if (env === "production") {
-    if (url.protocol !== "https:") throw new Error("PUBLIC_URL must use HTTPS in production");
+    if (url.protocol !== "https:") {
+      throw new Error(
+        "PUBLIC_URL must use HTTPS in production (set ALLOW_HTTP=true only on a private network)",
+      );
+    }
   } else if (url.protocol !== "https:" && !(url.protocol === "http:" && localHost(url.hostname))) {
     throw new Error(
       "PUBLIC_URL must use HTTPS (HTTP is allowed only for localhost in development)",
@@ -96,22 +97,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     env.NODE_ENV === "production" ? "production" : env.NODE_ENV === "test" ? "test" : "development";
   const port = positiveInt(env.PORT, 3000, "PORT");
   const host = env.HOST?.trim() || "127.0.0.1";
-  const publicUrl = validatePublicUrl(env.PUBLIC_URL ?? `http://localhost:${port}`, envName);
+  const publicUrl = validatePublicUrl(
+    env.PUBLIC_URL ?? `http://localhost:${port}`,
+    envName,
+    flag(env.ALLOW_HTTP, "ALLOW_HTTP"),
+  );
 
   const secret = env.BETTER_AUTH_SECRET ?? env.AUTH_SECRET;
-  if (!secret && envName === "production") {
-    throw new Error("BETTER_AUTH_SECRET is required in production");
+  // the documented placeholder is public: sessions signed with it can be forged
+  if (envName === "production" && (!secret || secret.length < 32 || /^replace-with/.test(secret))) {
+    throw new Error(
+      "BETTER_AUTH_SECRET must be a random value of at least 32 characters in production (openssl rand -hex 32)",
+    );
   }
 
   const databasePath = path.resolve(env.DATABASE_PATH ?? "data/pokedex.sqlite");
   const backupDir = path.resolve(
     env.BACKUP_DIR ?? path.join(path.dirname(databasePath), "backups"),
   );
-
-  const smtpHost = env.SMTP_HOST?.trim();
-  const oidcIssuer = env.OIDC_ISSUER?.trim();
-  const oidcClientId = env.OIDC_CLIENT_ID?.trim();
-  const oidcClientSecret = env.OIDC_CLIENT_SECRET?.trim();
 
   return {
     env: envName,
@@ -121,6 +124,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     databasePath,
     backupDir,
     backupRetention: positiveInt(env.BACKUP_RETENTION, 14, "BACKUP_RETENTION"),
+    // beside the database, on the same volume, but never part of a backup
+    catalogDir: path.join(path.dirname(databasePath), "catalog"),
+    catalogMaxBytes: positiveInt(env.CATALOG_CACHE_MB, 1024, "CATALOG_CACHE_MB") * 1024 * 1024,
     secret: secret ?? randomBytes(32).toString("hex"),
     trustedProxies: parseList(env.TRUSTED_PROXIES),
     allowedOrigins: [
@@ -145,25 +151,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       register: positiveInt(env.RATE_LIMIT_REGISTER, 10, "RATE_LIMIT_REGISTER"),
       setup: positiveInt(env.RATE_LIMIT_SETUP, 5, "RATE_LIMIT_SETUP"),
       invites: positiveInt(env.RATE_LIMIT_INVITES, 30, "RATE_LIMIT_INVITES"),
-      sync: positiveInt(env.RATE_LIMIT_SYNC, 60, "RATE_LIMIT_SYNC"),
+      sync: positiveInt(env.RATE_LIMIT_SYNC, 600, "RATE_LIMIT_SYNC"),
     },
-    smtp: smtpHost
-      ? {
-          host: smtpHost,
-          port: positiveInt(env.SMTP_PORT, 587, "SMTP_PORT"),
-          user: env.SMTP_USER ?? "",
-          pass: env.SMTP_PASS ?? "",
-          from: env.SMTP_FROM?.trim() || "noreply@localhost",
-        }
-      : null,
-    oidc:
-      oidcIssuer && oidcClientId && oidcClientSecret
-        ? {
-            issuer: oidcIssuer,
-            clientId: oidcClientId,
-            clientSecret: oidcClientSecret,
-            displayName: env.OIDC_DISPLAY_NAME?.trim() || "OIDC",
-          }
-        : null,
   };
 }

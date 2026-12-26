@@ -2,7 +2,11 @@ import { serve } from "@hono/node-server";
 import { createServer } from "./app.js";
 import { runAutoBackupIfDue } from "./backupService.js";
 import { loadConfig } from "./config.js";
+import { cleanupExpiredSessions } from "./sessions.js";
 import { cleanupSyncMutations } from "./sync.js";
+
+// Database and backups hold password hashes: files created from here on are for this user only.
+process.umask(0o077);
 
 const config = loadConfig();
 const instance = createServer(config);
@@ -14,12 +18,19 @@ if (instance.setupCode) {
   console.log("[ntspokedex-server] Admin already configured.");
 }
 
+if (config.env === "production" && config.publicUrl.startsWith("http://")) {
+  console.warn(
+    "[ntspokedex-server] ALLOW_HTTP is on: passwords travel unencrypted. Use it only on a private network.",
+  );
+}
+
 const cleanup = () => {
   try {
     const cutoff = new Date(Date.now() - instance.config.mutationRetentionDays * 86_400_000);
     cleanupSyncMutations(instance.db, cutoff);
+    cleanupExpiredSessions(instance.db);
   } catch (error) {
-    console.error("[ntspokedex-server] sync mutation cleanup failed", error);
+    console.error("[ntspokedex-server] cleanup failed", error);
   }
 };
 cleanup();

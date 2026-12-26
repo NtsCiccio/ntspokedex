@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { importWithBackup, prepareImport } from "@/lib/collectionImport";
+import { importWithBackup, mergeDocuments, prepareImport } from "@/lib/collectionImport";
 import type { CollectionExportV2 } from "@/lib/collectionTransfer";
 
 const defaults = { id: "legacy-id", name: "Main", order: 0 };
@@ -80,7 +80,7 @@ describe("collectionImport", () => {
       return true;
     });
 
-    const result = await importWithBackup(importedDocument, {
+    const result = await importWithBackup(importedDocument, "replace", {
       buildCurrentDocument: async () => {
         calls.push("build");
         return previousDocument;
@@ -102,10 +102,57 @@ describe("collectionImport", () => {
     expect(current).toEqual(previousDocument);
   });
 
+  it("merges by collection without losing or double counting anything", () => {
+    const card = (cardId: string, quantity: number) => ({
+      cardId,
+      variant: "",
+      language: "",
+      condition: "",
+      quantity,
+      dexIds: [4],
+      dexIdsIncomplete: false,
+    });
+    const [old] = previousDocument.collections;
+    const current = {
+      ...previousDocument,
+      collections: [{ ...old, cards: [card("a", 3), card("b", 1)] }],
+    };
+    const incoming: CollectionExportV2 = {
+      version: 2,
+      activeCollectionId: "x",
+      collections: [
+        // same name, other device: a different id
+        {
+          ...old,
+          id: "x",
+          name: " old ",
+          pokemon: [{ dexId: 4, form: "", shiny: false }],
+          cards: [card("a", 2), card("b", 5)],
+        },
+        ...importedDocument.collections,
+      ],
+    };
+
+    const merged = mergeDocuments(current, incoming);
+
+    expect(merged.activeCollectionId).toBe("old");
+    expect(merged.collections.map((item) => [item.id, item.name, item.order])).toEqual([
+      ["old", "Old", 0],
+      ["new", "New", 1],
+    ]);
+    const [first] = merged.collections;
+    expect(first.pokemon.map((entry) => entry.dexId).sort()).toEqual([1, 4]);
+    expect(first.cards.map((entry) => [entry.cardId, entry.quantity])).toEqual([
+      ["a", 3],
+      ["b", 5],
+    ]);
+    expect(mergeDocuments(merged, incoming)).toEqual(merged);
+  });
+
   it("aborts the import when the backup fails or is cancelled", async () => {
     for (const backup of ["failed", "cancelled"] as const) {
       const replaceAll = vi.fn(async () => true);
-      const result = await importWithBackup(importedDocument, {
+      const result = await importWithBackup(importedDocument, "replace", {
         buildCurrentDocument: async () => previousDocument,
         download: async () => backup,
         replaceAll,
@@ -118,7 +165,7 @@ describe("collectionImport", () => {
   });
 
   it("stops after the backup when replacing the data fails", async () => {
-    const result = await importWithBackup(importedDocument, {
+    const result = await importWithBackup(importedDocument, "replace", {
       buildCurrentDocument: async () => previousDocument,
       download: async () => "saved",
       replaceAll: async () => false,

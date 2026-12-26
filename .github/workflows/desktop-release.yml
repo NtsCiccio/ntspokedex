@@ -1,12 +1,23 @@
 name: Desktop and Android builds
 
+# Tags publish a release. Pushes to main that touch the native side run the same builds without
+# publishing: they verify them and save the compiled dependencies, because a tag can only reuse
+# caches created on main.
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/desktop-release.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 jobs:
   build:
@@ -25,11 +36,11 @@ jobs:
             build: --no-bundle
             artifact: ntspokedex-*-windows-x64.exe
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -47,12 +58,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          # tag caches are unreachable from any later tag: saving them only takes time and space
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux build dependencies
         if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
 
       - run: pnpm install --frozen-lockfile
 
@@ -72,17 +85,18 @@ jobs:
         with:
           name: portable-${{ matrix.os }}
           path: ${{ matrix.artifact }}
+          compression-level: 0
           if-no-files-found: error
 
   android:
     name: Android APK
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -115,6 +129,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          # tag caches are unreachable from any later tag: saving them only takes time and space
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: pnpm install --frozen-lockfile
 
@@ -207,6 +223,7 @@ jobs:
         with:
           name: portable-android
           path: ntspokedex-*-android-universal.apk
+          compression-level: 0
           if-no-files-found: error
 
   release:

@@ -210,6 +210,11 @@ describe("sync model", () => {
     ]);
   });
 
+  it("queues the entries of a collection that did not exist before", () => {
+    const types = diffDocuments(emptyDocument(), sampleDocument()).map((item) => item.type);
+    expect(types).toEqual(["collection.upsert", "pokemon.set", "card.set", "wishlist.set"]);
+  });
+
   it("uploads and overwrites server collections with deterministic mutation shapes", () => {
     const document = sampleDocument();
     const upload = buildUploadMutations(document);

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDb, SqliteDatabase } from "./db/client.js";
 import {
@@ -132,10 +132,6 @@ function ms(value: Date | null): number | null {
   return value ? value.getTime() : null;
 }
 
-function normalizeDexIds(dexIds: number[]): number[] {
-  return [...new Set(dexIds)];
-}
-
 function getRevision(db: AppDb, userId: string): number {
   const row = db
     .select({ currentRevision: userSyncState.currentRevision })
@@ -154,20 +150,33 @@ function setRevision(db: AppDb, userId: string, revision: number): void {
     .run();
 }
 
-function findOwnCollection(db: AppDb, userId: string, collectionId: string) {
+// False when the collection was deleted elsewhere or is missing after a restore: a queued
+// offline edit has nothing left to apply to, and failing it would block the client queue forever.
+function hasOwnLiveCollection(db: AppDb, userId: string, collectionId: string): boolean {
   const row = db.select().from(collections).where(eq(collections.id, collectionId)).get();
-  if (!row || row.userId !== userId) {
+  if (row && row.userId !== userId) {
     throw new ApiError(404, "collection_not_found", "Collection not found");
   }
-  return row;
+  return row !== undefined && row.deletedAt === null;
 }
 
-function findOwnActiveCollection(db: AppDb, userId: string, collectionId: string) {
-  const row = findOwnCollection(db, userId, collectionId);
-  if (row.deletedAt) {
-    throw new ApiError(409, "collection_deleted", "Collection was deleted");
-  }
-  return row;
+function setPokemonOwned(
+  db: AppDb,
+  key: { collectionId: string; dexId: number; form: string; shiny: boolean },
+  rev: number,
+): void {
+  db.insert(pokemonEntries)
+    .values({ ...key, deletedAt: null, rev })
+    .onConflictDoUpdate({
+      target: [
+        pokemonEntries.collectionId,
+        pokemonEntries.dexId,
+        pokemonEntries.form,
+        pokemonEntries.shiny,
+      ],
+      set: { deletedAt: null, rev },
+    })
+    .run();
 }
 
 function applyMutation(
@@ -177,356 +186,152 @@ function applyMutation(
   nextRev: () => number,
   now: Date,
 ): void {
+  const { collectionId } = mutation;
+  const live = hasOwnLiveCollection(db, userId, collectionId);
+
+  if (mutation.type === "collection.upsert") {
+    const values = {
+      name: mutation.name,
+      sortOrder: mutation.order,
+      updatedAt: now,
+      deletedAt: null,
+      rev: nextRev(),
+    };
+    db.insert(collections)
+      .values({ id: collectionId, userId, createdAt: now, ...values })
+      .onConflictDoUpdate({ target: collections.id, set: values })
+      .run();
+    return;
+  }
+  if (!live) return;
+
   switch (mutation.type) {
-    case "collection.upsert": {
-      const existing = db
-        .select()
-        .from(collections)
-        .where(eq(collections.id, mutation.collectionId))
-        .get();
-      if (existing && existing.userId !== userId) {
-        throw new ApiError(404, "collection_not_found", "Collection not found");
-      }
-      const rev = nextRev();
-      if (existing) {
-        db.update(collections)
-          .set({
-            name: mutation.name,
-            sortOrder: mutation.order,
-            updatedAt: now,
-            deletedAt: null,
-            rev,
-          })
-          .where(eq(collections.id, mutation.collectionId))
-          .run();
-      } else {
-        db.insert(collections)
-          .values({
-            id: mutation.collectionId,
-            userId,
-            name: mutation.name,
-            sortOrder: mutation.order,
-            createdAt: now,
-            updatedAt: now,
-            deletedAt: null,
-            rev,
-          })
-          .run();
-      }
-      return;
-    }
     case "collection.delete": {
-      const existing = findOwnCollection(db, userId, mutation.collectionId);
-      if (!existing.deletedAt) {
-        db.update(collections)
-          .set({ deletedAt: now, updatedAt: now, rev: nextRev() })
-          .where(eq(collections.id, mutation.collectionId))
-          .run();
-        db.delete(collectionShares)
-          .where(eq(collectionShares.collectionId, mutation.collectionId))
-          .run();
-      }
-      const livePokemon = db
-        .select()
-        .from(pokemonEntries)
-        .where(
-          and(
-            eq(pokemonEntries.collectionId, mutation.collectionId),
-            isNull(pokemonEntries.deletedAt),
-          ),
-        )
-        .all();
-      for (const row of livePokemon) {
-        db.update(pokemonEntries)
-          .set({ deletedAt: now, rev: nextRev() })
-          .where(
-            and(
-              eq(pokemonEntries.collectionId, row.collectionId),
-              eq(pokemonEntries.dexId, row.dexId),
-              eq(pokemonEntries.form, row.form),
-              eq(pokemonEntries.shiny, row.shiny),
-            ),
-          )
-          .run();
-      }
-      const liveCards = db
-        .select()
-        .from(cardEntries)
-        .where(
-          and(eq(cardEntries.collectionId, mutation.collectionId), isNull(cardEntries.deletedAt)),
-        )
-        .all();
-      for (const row of liveCards) {
-        db.update(cardEntries)
-          .set({ quantity: 0, deletedAt: now, rev: nextRev() })
-          .where(
-            and(
-              eq(cardEntries.collectionId, row.collectionId),
-              eq(cardEntries.cardId, row.cardId),
-              eq(cardEntries.variant, row.variant),
-              eq(cardEntries.language, row.language),
-              eq(cardEntries.condition, row.condition),
-            ),
-          )
-          .run();
-      }
-      const liveWishlist = db
-        .select()
-        .from(wishlistEntries)
-        .where(
-          and(
-            eq(wishlistEntries.collectionId, mutation.collectionId),
-            isNull(wishlistEntries.deletedAt),
-          ),
-        )
-        .all();
-      for (const row of liveWishlist) {
-        db.update(wishlistEntries)
-          .set({ deletedAt: now, rev: nextRev() })
-          .where(
-            and(
-              eq(wishlistEntries.collectionId, row.collectionId),
-              eq(wishlistEntries.kind, row.kind),
-              eq(wishlistEntries.itemKey, row.itemKey),
-            ),
-          )
-          .run();
+      db.update(collections)
+        .set({ deletedAt: now, updatedAt: now, rev: nextRev() })
+        .where(eq(collections.id, collectionId))
+        .run();
+      db.delete(collectionShares).where(eq(collectionShares.collectionId, collectionId)).run();
+      // every tombstone needs its own revision, or pagination could skip rows sharing one
+      for (const table of [pokemonEntries, cardEntries, wishlistEntries]) {
+        const rows = db
+          .select({ rowid: sql<number>`rowid` })
+          .from(table)
+          .where(and(eq(table.collectionId, collectionId), isNull(table.deletedAt)))
+          .all();
+        for (const { rowid } of rows) {
+          db.update(table)
+            .set({ deletedAt: now, rev: nextRev(), ...(table === cardEntries && { quantity: 0 }) })
+            .where(sql`rowid = ${rowid}`)
+            .run();
+        }
       }
       return;
     }
     case "pokemon.set": {
-      findOwnActiveCollection(db, userId, mutation.collectionId);
-      const existing = db
-        .select()
-        .from(pokemonEntries)
-        .where(
-          and(
-            eq(pokemonEntries.collectionId, mutation.collectionId),
-            eq(pokemonEntries.dexId, mutation.dexId),
-            eq(pokemonEntries.form, mutation.form),
-            eq(pokemonEntries.shiny, mutation.shiny),
-          ),
-        )
-        .get();
+      const { dexId, form, shiny } = mutation;
       if (mutation.owned) {
-        const rev = nextRev();
-        if (existing) {
-          db.update(pokemonEntries)
-            .set({ deletedAt: null, rev })
-            .where(
-              and(
-                eq(pokemonEntries.collectionId, mutation.collectionId),
-                eq(pokemonEntries.dexId, mutation.dexId),
-                eq(pokemonEntries.form, mutation.form),
-                eq(pokemonEntries.shiny, mutation.shiny),
-              ),
-            )
-            .run();
-        } else {
-          db.insert(pokemonEntries)
-            .values({
-              collectionId: mutation.collectionId,
-              dexId: mutation.dexId,
-              form: mutation.form,
-              shiny: mutation.shiny,
-              deletedAt: null,
-              rev,
-            })
-            .run();
-        }
+        setPokemonOwned(db, { collectionId, dexId, form, shiny }, nextRev());
         return;
       }
-      if (existing && !existing.deletedAt) {
-        db.update(pokemonEntries)
-          .set({ deletedAt: now, rev: nextRev() })
-          .where(
-            and(
-              eq(pokemonEntries.collectionId, mutation.collectionId),
-              eq(pokemonEntries.dexId, mutation.dexId),
-              eq(pokemonEntries.form, mutation.form),
-              eq(pokemonEntries.shiny, mutation.shiny),
-            ),
-          )
-          .run();
-      }
+      db.update(pokemonEntries)
+        .set({ deletedAt: now, rev: nextRev() })
+        .where(
+          and(
+            eq(pokemonEntries.collectionId, collectionId),
+            eq(pokemonEntries.dexId, dexId),
+            eq(pokemonEntries.form, form),
+            eq(pokemonEntries.shiny, shiny),
+            isNull(pokemonEntries.deletedAt),
+          ),
+        )
+        .run();
       return;
     }
     case "card.set": {
-      findOwnActiveCollection(db, userId, mutation.collectionId);
-      const existing = db
-        .select()
-        .from(cardEntries)
-        .where(
-          and(
-            eq(cardEntries.collectionId, mutation.collectionId),
-            eq(cardEntries.cardId, mutation.cardId),
-            eq(cardEntries.variant, mutation.variant),
-            eq(cardEntries.language, mutation.language),
-            eq(cardEntries.condition, mutation.condition),
-          ),
-        )
-        .get();
-      const dexIds = normalizeDexIds(mutation.dexIds);
-      if (mutation.quantity > 0) {
-        const rev = nextRev();
-        const values = {
-          quantity: mutation.quantity,
-          dexIds: JSON.stringify(dexIds),
-          deletedAt: null,
-          rev,
-        };
-        if (existing) {
-          db.update(cardEntries)
-            .set(values)
-            .where(
-              and(
-                eq(cardEntries.collectionId, mutation.collectionId),
-                eq(cardEntries.cardId, mutation.cardId),
-                eq(cardEntries.variant, mutation.variant),
-                eq(cardEntries.language, mutation.language),
-                eq(cardEntries.condition, mutation.condition),
-              ),
-            )
-            .run();
-        } else {
-          db.insert(cardEntries)
-            .values({
-              collectionId: mutation.collectionId,
-              cardId: mutation.cardId,
-              variant: mutation.variant,
-              language: mutation.language,
-              condition: mutation.condition,
-              ...values,
-            })
-            .run();
-        }
-        // rule 12: an owned card implies its base Pokémon are owned
-        for (const dexId of dexIds) {
-          const implied = db
-            .select()
-            .from(pokemonEntries)
-            .where(
-              and(
-                eq(pokemonEntries.collectionId, mutation.collectionId),
-                eq(pokemonEntries.dexId, dexId),
-                eq(pokemonEntries.form, ""),
-                eq(pokemonEntries.shiny, false),
-              ),
-            )
-            .get();
-          if (!implied) {
-            db.insert(pokemonEntries)
-              .values({
-                collectionId: mutation.collectionId,
-                dexId,
-                form: "",
-                shiny: false,
-                deletedAt: null,
-                rev: nextRev(),
-              })
-              .run();
-          } else if (implied.deletedAt) {
-            db.update(pokemonEntries)
-              .set({ deletedAt: null, rev: nextRev() })
-              .where(
-                and(
-                  eq(pokemonEntries.collectionId, mutation.collectionId),
-                  eq(pokemonEntries.dexId, dexId),
-                  eq(pokemonEntries.form, ""),
-                  eq(pokemonEntries.shiny, false),
-                ),
-              )
-              .run();
-          }
-        }
-        return;
-      }
-      if (existing && !existing.deletedAt) {
+      const { cardId, variant, language, condition, quantity } = mutation;
+      const dexIds = [...new Set(mutation.dexIds)];
+      const values = { quantity, dexIds: JSON.stringify(dexIds), rev: nextRev() };
+      if (quantity === 0) {
         db.update(cardEntries)
-          .set({
-            quantity: 0,
-            dexIds: JSON.stringify(dexIds),
-            deletedAt: now,
-            rev: nextRev(),
-          })
+          .set({ ...values, deletedAt: now })
           .where(
             and(
-              eq(cardEntries.collectionId, mutation.collectionId),
-              eq(cardEntries.cardId, mutation.cardId),
-              eq(cardEntries.variant, mutation.variant),
-              eq(cardEntries.language, mutation.language),
-              eq(cardEntries.condition, mutation.condition),
+              eq(cardEntries.collectionId, collectionId),
+              eq(cardEntries.cardId, cardId),
+              eq(cardEntries.variant, variant),
+              eq(cardEntries.language, language),
+              eq(cardEntries.condition, condition),
+              isNull(cardEntries.deletedAt),
             ),
           )
           .run();
+        return;
+      }
+      db.insert(cardEntries)
+        .values({ collectionId, cardId, variant, language, condition, ...values, deletedAt: null })
+        .onConflictDoUpdate({
+          target: [
+            cardEntries.collectionId,
+            cardEntries.cardId,
+            cardEntries.variant,
+            cardEntries.language,
+            cardEntries.condition,
+          ],
+          set: { ...values, deletedAt: null },
+        })
+        .run();
+      // rule 12: an owned card implies its base Pokémon are owned
+      for (const dexId of dexIds) {
+        const implied = db
+          .select({ deletedAt: pokemonEntries.deletedAt })
+          .from(pokemonEntries)
+          .where(
+            and(
+              eq(pokemonEntries.collectionId, collectionId),
+              eq(pokemonEntries.dexId, dexId),
+              eq(pokemonEntries.form, ""),
+              eq(pokemonEntries.shiny, false),
+            ),
+          )
+          .get();
+        if (!implied || implied.deletedAt) {
+          setPokemonOwned(db, { collectionId, dexId, form: "", shiny: false }, nextRev());
+        }
       }
       return;
     }
     case "wishlist.set": {
-      findOwnActiveCollection(db, userId, mutation.collectionId);
-      const existing = db
-        .select()
-        .from(wishlistEntries)
-        .where(
-          and(
-            eq(wishlistEntries.collectionId, mutation.collectionId),
-            eq(wishlistEntries.kind, mutation.kind),
-            eq(wishlistEntries.itemKey, mutation.itemKey),
-          ),
-        )
-        .get();
+      const { kind, itemKey } = mutation;
+      const rev = nextRev();
       if (mutation.present) {
-        const rev = nextRev();
-        if (existing) {
-          db.update(wishlistEntries)
-            .set({ deletedAt: null, rev })
-            .where(
-              and(
-                eq(wishlistEntries.collectionId, mutation.collectionId),
-                eq(wishlistEntries.kind, mutation.kind),
-                eq(wishlistEntries.itemKey, mutation.itemKey),
-              ),
-            )
-            .run();
-        } else {
-          db.insert(wishlistEntries)
-            .values({
-              collectionId: mutation.collectionId,
-              kind: mutation.kind,
-              itemKey: mutation.itemKey,
-              deletedAt: null,
-              rev,
-            })
-            .run();
-        }
+        db.insert(wishlistEntries)
+          .values({ collectionId, kind, itemKey, deletedAt: null, rev })
+          .onConflictDoUpdate({
+            target: [wishlistEntries.collectionId, wishlistEntries.kind, wishlistEntries.itemKey],
+            set: { deletedAt: null, rev },
+          })
+          .run();
         return;
       }
-      if (existing && !existing.deletedAt) {
-        db.update(wishlistEntries)
-          .set({ deletedAt: now, rev: nextRev() })
-          .where(
-            and(
-              eq(wishlistEntries.collectionId, mutation.collectionId),
-              eq(wishlistEntries.kind, mutation.kind),
-              eq(wishlistEntries.itemKey, mutation.itemKey),
-            ),
-          )
-          .run();
-      }
+      db.update(wishlistEntries)
+        .set({ deletedAt: now, rev })
+        .where(
+          and(
+            eq(wishlistEntries.collectionId, collectionId),
+            eq(wishlistEntries.kind, kind),
+            eq(wishlistEntries.itemKey, itemKey),
+            isNull(wishlistEntries.deletedAt),
+          ),
+        )
+        .run();
       return;
     }
   }
 }
 
 function collectChanges(db: AppDb, userId: string, since: number, limit: number): SyncChange[] {
-  const ownCollections = db
-    .select({ id: collections.id })
-    .from(collections)
-    .where(eq(collections.userId, userId))
-    .all();
-  const collectionIds = ownCollections.map((row) => row.id);
   const fetchLimit = limit + 1;
-
   const collectionRows = db
     .select()
     .from(collections)
@@ -535,43 +340,24 @@ function collectChanges(db: AppDb, userId: string, since: number, limit: number)
     .limit(fetchLimit)
     .all();
 
-  const pokemonRows =
-    collectionIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(pokemonEntries)
-          .where(
-            and(inArray(pokemonEntries.collectionId, collectionIds), gt(pokemonEntries.rev, since)),
-          )
-          .orderBy(asc(pokemonEntries.rev))
-          .limit(fetchLimit)
-          .all();
-  const cardRows =
-    collectionIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(cardEntries)
-          .where(and(inArray(cardEntries.collectionId, collectionIds), gt(cardEntries.rev, since)))
-          .orderBy(asc(cardEntries.rev))
-          .limit(fetchLimit)
-          .all();
-  const wishlistRows =
-    collectionIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(wishlistEntries)
-          .where(
-            and(
-              inArray(wishlistEntries.collectionId, collectionIds),
-              gt(wishlistEntries.rev, since),
-            ),
-          )
-          .orderBy(asc(wishlistEntries.rev))
-          .limit(fetchLimit)
-          .all();
+  const ownIds = db
+    .select({ id: collections.id })
+    .from(collections)
+    .where(eq(collections.userId, userId));
+  // One page can come entirely from any table, so each is read up to the limit.
+  const entriesOf = <T extends typeof pokemonEntries | typeof cardEntries | typeof wishlistEntries>(
+    table: T,
+  ) =>
+    db
+      .select()
+      .from(table as typeof pokemonEntries)
+      .where(and(inArray(table.collectionId, ownIds), gt(table.rev, since)))
+      .orderBy(asc(table.rev))
+      .limit(fetchLimit)
+      .all() as unknown as T["$inferSelect"][];
+  const pokemonRows = entriesOf(pokemonEntries);
+  const cardRows = entriesOf(cardEntries);
+  const wishlistRows = entriesOf(wishlistEntries);
 
   const changes: SyncChange[] = [
     ...collectionRows.map<SyncChange>((row) => ({
@@ -613,7 +399,7 @@ function collectChanges(db: AppDb, userId: string, since: number, limit: number)
     })),
   ];
   changes.sort((left, right) => left.rev - right.rev);
-  return changes.slice(0, limit + 1);
+  return changes.slice(0, fetchLimit);
 }
 
 export function handleSync(
@@ -641,7 +427,8 @@ export function handleSync(
 
   const { rev, changes, hasMore, nextSince } = withTransaction(() => {
     const now = new Date();
-    let revision = getRevision(db, userId);
+    const initial = getRevision(db, userId);
+    let revision = initial;
     const nextRev = () => {
       revision += 1;
       return revision;
@@ -656,7 +443,7 @@ export function handleSync(
       applyMutation(db, userId, mutation, nextRev, now);
       db.insert(syncMutations).values({ userId, mutationId: mutation.id, appliedAt: now }).run();
     }
-    if (revision !== getRevision(db, userId)) setRevision(db, userId, revision);
+    if (revision !== initial) setRevision(db, userId, revision);
     const page = collectChanges(db, userId, request.since, SYNC_PAGE_SIZE);
     const hasMore = page.length > SYNC_PAGE_SIZE;
     const returned = hasMore ? page.slice(0, SYNC_PAGE_SIZE) : page;

@@ -156,8 +156,6 @@ describe("invites and registration", () => {
         groupName: "NTS Pokédex",
         openRegistration: false,
         backupRetention: 14,
-        smtpConfigured: false,
-        oidcConfigured: false,
       },
     });
 
@@ -220,7 +218,7 @@ describe("admin users, sessions, backups and authorization", () => {
     const users = await jsonRequest(server.instance, "/api/v1/admin/users", { token: admin.token });
     const list = (
       (await users.json()) as {
-        users: { id: string; username: string; role: string; email: string | null }[];
+        users: { id: string; username: string; role: string }[];
       }
     ).users;
     expect(list).toHaveLength(2);
@@ -327,5 +325,31 @@ describe("admin users, sessions, backups and authorization", () => {
       true,
     );
     expect(body.files.some((file) => file.filename === data.backup.filename)).toBe(true);
+  });
+
+  it("lets only an admin download a listed backup", async () => {
+    server = createTestServer();
+    const { instance } = server;
+    const admin = await bootstrapAdmin(instance);
+    const member = await createInviteAndMember(instance, admin.token);
+    const created = await jsonRequest(instance, "/api/v1/admin/backups", {
+      method: "POST",
+      token: admin.token,
+    });
+    const { backup } = (await created.json()) as { backup: { filename: string; size: number } };
+    const url = `/api/v1/admin/backups/${backup.filename}`;
+
+    const file = await jsonRequest(instance, url, { token: admin.token });
+    expect(file.status).toBe(200);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    expect(bytes.length).toBe(backup.size);
+    expect(bytes.subarray(0, 15).toString()).toBe("SQLite format 3");
+
+    expect((await jsonRequest(instance, url, { token: member.token })).status).toBe(403);
+    expect((await jsonRequest(instance, url)).status).toBe(401);
+    const outside = await jsonRequest(instance, "/api/v1/admin/backups/..%2Fpokedex.sqlite", {
+      token: admin.token,
+    });
+    expect(outside.status).toBe(404);
   });
 });
